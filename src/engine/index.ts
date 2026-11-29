@@ -1,15 +1,17 @@
 import { extractBrandKit as runBrandExtraction } from './brand/extract';
-import { runGenerate } from './pipeline';
-import {
-  type BrandDeps,
-  type BrandInput,
-  type BrandResult,
-  type EngineDeps,
-  type GenerateInput,
-  type GenerateResult,
-  NotImplementedError,
-  type RefineInput,
-  type Session,
+import { addCorrection as storeCorrection } from './memory/preferences';
+import { prepareStore } from './memory/schema';
+import { writeSession } from './memory/session';
+import { runGenerate, runRefine } from './pipeline';
+import type {
+  BrandDeps,
+  BrandInput,
+  BrandResult,
+  EngineDeps,
+  GenerateInput,
+  GenerateResult,
+  RefineInput,
+  Session,
 } from './types';
 
 export {
@@ -64,6 +66,34 @@ export {
 } from './cache/index';
 export { toBrandDeps } from './deps';
 export { canonicalJson, sha256Hex } from './hash';
+export {
+  CORRECTION_MAX_CHARS,
+  type Correction,
+  GLOBAL_SCOPE,
+  listCorrections,
+  MAX_CORRECTIONS,
+  PREFERENCES_PATH,
+  type Preferences,
+  readPreferences,
+  removeCorrection,
+  STANDING_RULE_PATTERN,
+} from './memory/preferences';
+export {
+  prepareStore,
+  STORE_NEWER_WARNING,
+  STORE_SCHEMA_PATH,
+  STORE_SCHEMA_VERSION,
+} from './memory/schema';
+export {
+  loadSession,
+  normalizeTemplateId,
+  SESSION_LOG_MAX,
+  SESSION_TTL_MS,
+  SESSIONS_DIR,
+  sessionConflict,
+  sessionNotFound,
+  sessionPath,
+} from './memory/session';
 export {
   CEREBRAS_BASE_URL,
   CEREBRAS_CLIENT_ID,
@@ -124,18 +154,32 @@ export {
 export { PROMPT_VERSION } from './prompts/version';
 export * from './types';
 
-export function generateTemplate(
+const withPreparedStore = async (
+  deps: EngineDeps,
+  run: (deps: EngineDeps) => Promise<GenerateResult>,
+): Promise<GenerateResult> => {
+  const prepared = await prepareStore(deps.store);
+  const result = await run({ ...deps, store: prepared.store });
+  if (prepared.warnings.length > 0) {
+    result.report.warnings = Array.from(
+      new Set([...result.report.warnings, ...prepared.warnings]),
+    );
+  }
+  return result;
+};
+
+export async function generateTemplate(
   input: GenerateInput,
   deps: EngineDeps,
 ): Promise<GenerateResult> {
-  return runGenerate(input, deps);
+  return withPreparedStore(deps, (prepared) => runGenerate(input, prepared));
 }
 
-export function refineTemplate(
-  _input: RefineInput,
-  _deps: EngineDeps,
+export async function refineTemplate(
+  input: RefineInput,
+  deps: EngineDeps,
 ): Promise<GenerateResult> {
-  return Promise.reject(new NotImplementedError('refineTemplate'));
+  return withPreparedStore(deps, (prepared) => runRefine(input, prepared));
 }
 
 export function extractBrandKit(
@@ -146,17 +190,17 @@ export function extractBrandKit(
 }
 
 export function saveSession(
-  _templateId: string,
-  _session: Session,
-  _deps: Pick<EngineDeps, 'store' | 'clock'>,
+  templateId: string,
+  session: Session,
+  deps: Pick<EngineDeps, 'store' | 'clock'>,
 ): Promise<void> {
-  return Promise.reject(new NotImplementedError('saveSession'));
+  return writeSession(templateId, session, deps);
 }
 
-export function addCorrection(
-  _text: string,
-  _scope: string,
-  _deps: Pick<EngineDeps, 'store' | 'clock'>,
+export async function addCorrection(
+  text: string,
+  scope: string,
+  deps: Pick<EngineDeps, 'store' | 'clock'>,
 ): Promise<void> {
-  return Promise.reject(new NotImplementedError('addCorrection'));
+  await storeCorrection(text, scope, deps);
 }

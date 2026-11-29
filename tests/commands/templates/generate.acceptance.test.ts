@@ -23,6 +23,20 @@ import {
   syntheticCerebrasFetch,
 } from './generate-fixtures';
 
+const resendMocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  get: vi.fn(),
+  update: vi.fn(),
+  publish: vi.fn(),
+}));
+
+vi.mock('resend', () => ({
+  Resend: class MockResend {
+    constructor(public key: string) {}
+    templates = resendMocks;
+  },
+}));
+
 vi.mock('../../../src/lib/ai-runtime', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../../../src/lib/ai-runtime')>();
@@ -53,7 +67,7 @@ const OUTPUT_FILES = [
   'template.txt',
 ];
 
-const EXAMPLE_10_ARGS = [
+const URL_EXAMPLE_ARGS = [
   EXAMPLE_PROMPT,
   '--url',
   EXAMPLE_URL,
@@ -61,7 +75,7 @@ const EXAMPLE_10_ARGS = [
   '--json',
 ];
 
-describe('M4 acceptance: example 10 of 2.4.8 with replay fixtures', () => {
+describe('offline acceptance with replay fixtures', () => {
   const restoreEnv = captureTestEnv();
   let tmp: string;
   let cwdSpy: MockInstance | undefined;
@@ -88,7 +102,7 @@ describe('M4 acceptance: example 10 of 2.4.8 with replay fixtures', () => {
     rmSync(tmp, { recursive: true, force: true });
   });
 
-  const run = async (args = EXAMPLE_10_ARGS) => {
+  const run = async (args = URL_EXAMPLE_ARGS) => {
     const spies = setupOutputSpies();
     await parseGenerate(args);
     const output = spies.logSpy.mock.calls.map((call) => call[0]).join('\n');
@@ -140,6 +154,49 @@ describe('M4 acceptance: example 10 of 2.4.8 with replay fixtures', () => {
     );
   });
 
+  it('creates a draft, then refines its colour with no model call', async () => {
+    const id = '49a3999c-0ce1-4ea6-ab68-afcd6dc2e794';
+    const sdk = (data: unknown) => ({ data, error: null, headers: null });
+    process.env.RESEND_API_KEY = 're_test_key';
+    resendMocks.create.mockResolvedValue(sdk({ object: 'template', id }));
+    resendMocks.update.mockResolvedValue(sdk({ object: 'template', id }));
+    resendMocks.get
+      .mockResolvedValueOnce(
+        sdk({ id, status: 'draft', updated_at: '2026-11-30T10:00:00.000Z' }),
+      )
+      .mockResolvedValueOnce(
+        sdk({ id, status: 'draft', updated_at: '2026-11-30T10:00:00.000Z' }),
+      )
+      .mockResolvedValueOnce(
+        sdk({ id, status: 'draft', updated_at: '2026-11-30T10:01:00.000Z' }),
+      );
+    const createArgs = OFFLINE_EXAMPLE_ARGS.filter(
+      (arg) => arg !== '--no-create',
+    );
+
+    const first = await run(createArgs);
+    expect(first).toMatchObject({ id, created: true, status: 'draft' });
+    expect(first.usage.model_calls).toBe(2);
+    const astBefore = readFileSync(join(first.out_dir, 'ast.json'), 'utf-8');
+
+    const second = await run(['--refine', id, '--brand-color', '111827']);
+    expect(second).toMatchObject({ id, created: false, status: 'draft' });
+    expect(second.out_dir).toBe(first.out_dir);
+    expect(second.usage.model_calls).toBe(0);
+    expect(readFileSync(join(first.out_dir, 'ast.json'), 'utf-8')).toBe(
+      astBefore,
+    );
+    expect(
+      readFileSync(join(first.out_dir, 'template.html'), 'utf-8'),
+    ).toContain('#111827');
+    expect(resendMocks.update).toHaveBeenCalledWith(
+      id,
+      expect.objectContaining({ subject: first.subject }),
+    );
+    expect(resendMocks.publish).not.toHaveBeenCalled();
+    expect(runtimeHooks.fetch).not.toHaveBeenCalled();
+  });
+
   it('runs the offline help example with no URL, no key, and no network', async () => {
     const first = await run(OFFLINE_EXAMPLE_ARGS);
     expect(readdirSync(first.out_dir).sort()).toEqual(OUTPUT_FILES);
@@ -155,12 +212,12 @@ describe('M4 acceptance: example 10 of 2.4.8 with replay fixtures', () => {
 });
 
 describe.runIf(process.env.RECORD_AI_FIXTURES === '1')(
-  'record the synthetic fixtures for example 10',
+  'record the synthetic fixtures for the --url example',
   () => {
     const restoreEnv = captureTestEnv();
 
     it.each([
-      ['example 10', EXAMPLE_10_ARGS, {}],
+      ['the --url example', URL_EXAMPLE_ARGS, {}],
       [
         'the offline example',
         OFFLINE_EXAMPLE_ARGS,

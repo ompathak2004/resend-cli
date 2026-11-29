@@ -68,7 +68,7 @@ const failure = async (promise: Promise<unknown>) => {
 };
 
 describe('safe fetcher: address checks', () => {
-  it('T-F01 checks DNS on every redirect hop and never connects to a private address', async () => {
+  it('checks DNS on every redirect hop and never connects to a private address', async () => {
     const dns = createDns({ 'evil.example': ['10.0.0.5'] });
     const { fx, fetcher } = setup(
       {
@@ -119,7 +119,7 @@ describe('safe fetcher: address checks', () => {
     expect(dns.lookups).toEqual(['acme.com']);
   });
 
-  it('T-F11 blocks a host when one of several addresses is private', async () => {
+  it('blocks a host when one of several addresses is private', async () => {
     const dns = createDns({ 'acme.com': [PUBLIC_IP, '192.168.1.10'] });
     const { fx, fetcher } = setup(
       { 'https://acme.com/': page() },
@@ -179,7 +179,7 @@ describe('safe fetcher: address checks', () => {
 });
 
 describe('safe fetcher: redirects', () => {
-  it('T-F02 stops a hop to http', async () => {
+  it('stops a hop to http', async () => {
     const { fx, fetcher } = setup({
       'https://acme.com/': redirect('http://acme.com/'),
     });
@@ -189,7 +189,7 @@ describe('safe fetcher: redirects', () => {
     expect(fx.calls).toHaveLength(1);
   });
 
-  it('T-F03 detects a loop', async () => {
+  it('detects a loop', async () => {
     const { fetcher } = setup({
       'https://acme.com/': redirect('/a'),
       'https://acme.com/a': redirect('https://acme.com/'),
@@ -199,7 +199,7 @@ describe('safe fetcher: redirects', () => {
     ).toEqual({ code: 'url_fetch_error', reason: 'redirect_loop' });
   });
 
-  it('T-F03 follows 5 hops and refuses the 6th', async () => {
+  it('follows 5 hops and refuses the 6th', async () => {
     const routes: Record<string, Route> = {};
     for (let i = 0; i < 6; i++) {
       routes[`https://acme.com/${i}`] = redirect(`/${i + 1}`, 302);
@@ -218,7 +218,7 @@ describe('safe fetcher: redirects', () => {
 });
 
 describe('safe fetcher: size caps and decoding', () => {
-  it('T-F04 keeps the first part of a large page and sets truncated', async () => {
+  it('keeps the first part of a large page and sets truncated', async () => {
     const body = 'a'.repeat(MAX_HTML_BYTES + 5_000);
     const { fetcher } = setup({ 'https://acme.com/': page(body) });
     const result = await fetcher.fetch(new URL('https://acme.com/'), 'page');
@@ -226,7 +226,7 @@ describe('safe fetcher: size caps and decoding', () => {
     expect(result.bytes.length).toBe(MAX_HTML_BYTES);
   });
 
-  it('T-F05 stops a small gzip body that expands above the cap', async () => {
+  it('stops a small gzip body that expands above the cap', async () => {
     const huge = new Uint8Array(MAX_CSS_FILE_BYTES * 20);
     const compressed = gzipSync(huge);
     expect(compressed.length).toBeLessThan(100_000);
@@ -295,7 +295,7 @@ describe('safe fetcher: size caps and decoding', () => {
 });
 
 describe('safe fetcher: failures and limits', () => {
-  it('T-F06 maps a hanging request to timeout', async () => {
+  it('maps a hanging request to timeout', async () => {
     const { fetcher } = setup(
       { 'https://acme.com/': { hang: true } },
       { requestTimeoutMs: 20 },
@@ -312,7 +312,7 @@ describe('safe fetcher: failures and limits', () => {
     ['DEPTH_ZERO_SELF_SIGNED_CERT', 'tls_error'],
     ['ECONNREFUSED', 'connection_refused'],
     ['ECONNRESET', 'network_error'],
-  ])('T-F06 maps transport error %s to %s', async (code, reason) => {
+  ])('maps transport error %s to %s', async (code, reason) => {
     const { fetcher } = setup({ 'https://acme.com/': { error: { code } } });
     expect(
       await failure(fetcher.fetch(new URL('https://acme.com/'), 'page')),
@@ -331,7 +331,7 @@ describe('safe fetcher: failures and limits', () => {
     await expect(pending).rejects.toBe(reason);
   });
 
-  it('T-F07 refuses request 17, counting each redirect hop', async () => {
+  it('refuses request 17, counting each redirect hop', async () => {
     const routes: Record<string, Route> = {
       'https://acme.com/r': redirect('/0'),
     };
@@ -350,7 +350,7 @@ describe('safe fetcher: failures and limits', () => {
     expect(fx.calls).toHaveLength(MAX_REQUESTS_PER_RUN);
   });
 
-  it('T-F08 keeps a 250 ms gap between starts to one host', async () => {
+  it('keeps a 250 ms gap between starts to one host', async () => {
     const { clock, fetcher } = setup({
       'https://acme.com/a': page(),
       'https://acme.com/b': page(),
@@ -371,7 +371,7 @@ describe('safe fetcher: failures and limits', () => {
     expect(clock.sleeps[2]).toBe(2_000);
   });
 
-  it('T-F10 sends no Cookie, Authorization, Referer, or Accept-Language', async () => {
+  it('sends no Cookie, Authorization, Referer, or Accept-Language', async () => {
     const { fx, fetcher } = setup({
       'https://acme.com/': {
         ...page(),

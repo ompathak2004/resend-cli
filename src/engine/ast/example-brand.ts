@@ -2,9 +2,23 @@ import type { AutoFix, BrandKit, EmailAst } from '../types';
 
 export const EXAMPLE_BRAND_NAME = 'Acme';
 export const EXAMPLE_BRAND_HOST = 'acme.com';
+export const COMPANY_NAME_PLACEHOLDER = '{{{company_name}}}';
 
-const NAME_PATTERN = /\bAcme\b/gi;
-const HOST_PATTERN = /\b(?:www\.)?acme\.com\b/gi;
+const TOKEN_PATTERN =
+  /https?:\/\/[^\s)\]]+|\{\{\{[^}]*\}\}\}|\b(?:www\.)?acme\.com\b|\bAcme\b/gi;
+const HOST_PATTERN = /^(?:www\.)?acme\.com$/i;
+const SKIPPED_KEYS = new Set([
+  'href',
+  'src',
+  'url',
+  'why',
+  'rationale',
+  'key',
+  'type',
+  'variant',
+  'align',
+  'variables',
+]);
 
 const brandHost = (kit: BrandKit | undefined): string | null => {
   const url = kit?.site.url.value;
@@ -18,9 +32,29 @@ const brandHost = (kit: BrandKit | undefined): string | null => {
   }
 };
 
-const isExampleBrand = (name: string | null, host: string | null): boolean =>
-  (name !== null && name.trim().toLowerCase() === 'acme') ||
+const brandName = (kit: BrandKit | undefined): string =>
+  kit?.site.name.value?.trim() ||
+  kit?.logo?.textFallback?.value?.trim() ||
+  COMPANY_NAME_PLACEHOLDER;
+
+const isExampleBrand = (name: string, host: string | null): boolean =>
+  name.toLowerCase() === EXAMPLE_BRAND_NAME.toLowerCase() ||
   (host !== null && host.toLowerCase() === EXAMPLE_BRAND_HOST);
+
+const replaceText = (
+  value: string,
+  name: string,
+  host: string | null,
+): string =>
+  value.replace(TOKEN_PATTERN, (token) => {
+    if (HOST_PATTERN.test(token)) {
+      return host ?? token;
+    }
+    if (token.toLowerCase() === EXAMPLE_BRAND_NAME.toLowerCase()) {
+      return name;
+    }
+    return token;
+  });
 
 const replaceIn = (
   value: unknown,
@@ -30,11 +64,7 @@ const replaceIn = (
   fixes: AutoFix[],
 ): unknown => {
   if (typeof value === 'string') {
-    let next = value;
-    if (host) {
-      next = next.replace(HOST_PATTERN, host);
-    }
-    next = next.replace(NAME_PATTERN, name);
+    const next = replaceText(value, name, host);
     if (next !== value) {
       fixes.push({
         path,
@@ -52,7 +82,9 @@ const replaceIn = (
   if (value !== null && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value)) {
-      out[key] = replaceIn(item, `${path}/${key}`, name, host, fixes);
+      out[key] = SKIPPED_KEYS.has(key)
+        ? item
+        : replaceIn(item, `${path}/${key}`, name, host, fixes);
     }
     return out;
   }
@@ -63,9 +95,9 @@ export const replaceExampleBrand = (
   ast: EmailAst,
   kit: BrandKit | undefined,
 ): { ast: EmailAst; fixes: AutoFix[] } => {
-  const name = kit?.site.name.value?.trim() || null;
   const host = brandHost(kit);
-  if (!name || isExampleBrand(name, host)) {
+  const name = brandName(kit);
+  if (isExampleBrand(name, host)) {
     return { ast, fixes: [] };
   }
   const fixes: AutoFix[] = [];

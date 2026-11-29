@@ -39,7 +39,7 @@ const allowedBy = (text: string, url = page) =>
   isAllowed(policyFromText(text), url);
 
 describe('robots.txt decision table', () => {
-  it('D1 status 200 and the rules permit the path', async () => {
+  it('status 200 and the rules permit the path', async () => {
     const { outcome } = await load({
       status: 200,
       headers: { 'content-type': 'text/plain' },
@@ -48,7 +48,7 @@ describe('robots.txt decision table', () => {
     expect(outcome.ok && isAllowed(outcome.policy, page)).toBe(true);
   });
 
-  it('D2 an empty file or an HTML page gives no rules', async () => {
+  it('an empty file or an HTML page gives no rules', async () => {
     for (const route of [
       { status: 200, body: '' },
       {
@@ -65,14 +65,14 @@ describe('robots.txt decision table', () => {
 
   it.each([
     404, 410, 401, 403, 400, 418,
-  ])('T-R01 / D3 status %i allows the page', async (status) => {
+  ])('status %i allows the page', async (status) => {
     const { outcome } = await load({ status, body: 'Disallow: /' });
     expect(outcome.ok && isAllowed(outcome.policy, page)).toBe(true);
   });
 
   it.each([
     500, 502, 503, 599,
-  ])('T-R02 / D4 status %i disallows (unreachable)', async (status) => {
+  ])('status %i disallows (unreachable)', async (status) => {
     const { outcome } = await load({ status });
     expect(outcome.ok && outcome.policy).toMatchObject({
       kind: 'unreachable',
@@ -81,7 +81,7 @@ describe('robots.txt decision table', () => {
     expect(outcome.ok && isAllowed(outcome.policy, page)).toBe(false);
   });
 
-  it('T-R02 / D5 status 429 disallows (PROPOSAL constant)', async () => {
+  it('status 429 disallows', async () => {
     expect(ROBOTS_429_DISALLOW).toBe(true);
     const { outcome } = await load({ status: 429 });
     expect(outcome.ok && outcome.policy.kind).toBe('unreachable');
@@ -91,7 +91,7 @@ describe('robots.txt decision table', () => {
     'ETIMEDOUT',
     'CERT_HAS_EXPIRED',
     'ECONNRESET',
-  ])('D6 a %s failure is unreachable: complete disallow (RFC 9309 2.3.1.4)', async (code) => {
+  ])('a %s failure is unreachable: complete disallow (RFC 9309 2.3.1.4)', async (code) => {
     const { outcome } = await load({ error: { code } });
     expect(outcome.ok && outcome.policy).toMatchObject({
       kind: 'unreachable',
@@ -100,11 +100,11 @@ describe('robots.txt decision table', () => {
     expect(outcome.ok && isAllowed(outcome.policy, page)).toBe(false);
   });
 
-  it('D7 a matching Disallow rule refuses the page', () => {
+  it('a matching Disallow rule refuses the page', () => {
     expect(allowedBy('User-agent: *\nDisallow: /products')).toBe(false);
   });
 
-  it('D9 Content-Signal ai-input=no in our or the * group', () => {
+  it('Content-Signal ai-input=no in our or the * group', () => {
     expect(
       policyFromText('User-agent: *\nContent-Signal: search=yes, ai-input=no')
         .aiInputNo,
@@ -120,7 +120,7 @@ describe('robots.txt decision table', () => {
     ).toBe(false);
   });
 
-  it('D10 ai-train=no and search=no have no effect', () => {
+  it('ai-train=no and search=no have no effect', () => {
     const policy = policyFromText(
       'User-agent: *\nContent-Signal: ai-train=no, search=no\nAllow: /',
     );
@@ -128,7 +128,7 @@ describe('robots.txt decision table', () => {
     expect(isAllowed(policy, page)).toBe(true);
   });
 
-  it('T-R12 / D11 AI user agents that disallow the path', () => {
+  it('AI user agents that disallow the path', () => {
     const policy = policyFromText(
       'User-agent: Claude-User\nDisallow: /\n\nUser-agent: *\nAllow: /',
     );
@@ -141,7 +141,7 @@ describe('robots.txt decision table', () => {
 });
 
 describe('robots.txt rules', () => {
-  it('T-R03 the longest match wins', () => {
+  it('the longest match wins', () => {
     const text = 'User-agent: *\nDisallow: /products\nAllow: /products/shoes';
     expect(allowedBy(text)).toBe(true);
     expect(allowedBy(text, new URL('https://acme.com/products/hats'))).toBe(
@@ -149,13 +149,13 @@ describe('robots.txt rules', () => {
     );
   });
 
-  it('T-R04 Allow wins at equal length', () => {
+  it('Allow wins at equal length', () => {
     expect(
       allowedBy('User-agent: *\nDisallow: /products\nAllow: /products'),
     ).toBe(true);
   });
 
-  it('T-R05 handles * and $', () => {
+  it('handles * and $', () => {
     expect(matchPattern('/*.php$', '/index.php')).toBe(true);
     expect(matchPattern('/*.php$', '/index.php?x=1')).toBe(false);
     expect(matchPattern('/*.php', '/a/b.php5')).toBe(true);
@@ -186,7 +186,7 @@ describe('robots.txt rules', () => {
     ).toBe(true);
   });
 
-  it('T-R06 merges two groups for our token', () => {
+  it('merges two groups for our token', () => {
     const text = [
       'User-agent: ResendCLI-BrandReader',
       'Disallow: /a',
@@ -202,7 +202,7 @@ describe('robots.txt rules', () => {
     expect(allowedBy(text, new URL('https://acme.com/c'))).toBe(true);
   });
 
-  it('T-R07 our token wins over *', () => {
+  it('our token wins over *', () => {
     const text =
       'User-agent: *\nDisallow: /\n\nUser-agent: ResendCLI-BrandReader\nAllow: /';
     expect(allowedBy(text)).toBe(true);
@@ -214,7 +214,7 @@ describe('robots.txt rules', () => {
     expect(allowedBy(text)).toBe(false);
   });
 
-  it('T-R08 handles CRLF, BOM, comments, and bad lines', () => {
+  it('handles CRLF, BOM, comments, and bad lines', () => {
     const text =
       '﻿User-agent: * # all\r\nthis line is bad\r\nDisallow: /products # no\r\nCrawl-delay: 1\r\n';
     const policy = policyFromText(text);
@@ -225,7 +225,7 @@ describe('robots.txt rules', () => {
     );
   });
 
-  it('T-R09 parses only the first 500 KiB', () => {
+  it('parses only the first 500 KiB', () => {
     const filler = `# ${'x'.repeat(600 * 1_024)}\n`;
     const text = `User-agent: *\n${filler}Disallow: /products\n`;
     expect(text.length).toBeGreaterThan(600 * 1_024);
@@ -236,7 +236,7 @@ describe('robots.txt rules', () => {
     );
   });
 
-  it('T-R10 parses Content-Signal values', () => {
+  it('parses Content-Signal values', () => {
     const parsed = parseRobots(
       'User-agent: *\nContent-Signal: search=yes, ai-input=no, ai-train=no',
     );
@@ -252,7 +252,7 @@ describe('robots.txt rules', () => {
 });
 
 describe('robots.txt fetch', () => {
-  it('T-R11 follows a redirect to another host and applies the rules to the first host', async () => {
+  it('follows a redirect to another host and applies the rules to the first host', async () => {
     const { outcome, fx } = await load({
       'https://acme.com/robots.txt': {
         status: 301,

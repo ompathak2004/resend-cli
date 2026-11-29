@@ -34,7 +34,7 @@ const designRules = (
     .filter((entry) => entry.severity === severity)
     .map((entry) => entry.rule);
 
-describe('rule base (5.2)', () => {
+describe('rule base', () => {
   it('has the 48 rules R01 to R48, each once', () => {
     const expected = Array.from(
       { length: 48 },
@@ -61,7 +61,7 @@ describe('rule base (5.2)', () => {
   });
 });
 
-describe('recipes (5.4)', () => {
+describe('recipes', () => {
   it('has one recipe for each of the 19 types', () => {
     expect(Object.keys(RECIPES).sort()).toEqual([...EMAIL_TYPES].sort());
   });
@@ -283,7 +283,7 @@ describe('design checks (planted errors)', () => {
   });
 });
 
-describe('rubric and design report (5.5)', () => {
+describe('rubric and design report', () => {
   it('answers the 24 questions and lists manual review lines', () => {
     const ast = FIXTURE_ASTS.newsletter;
     const ctx = contextFor('newsletter');

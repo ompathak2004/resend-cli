@@ -43,7 +43,7 @@ describe('colour syntaxes', () => {
     ['color-mix(in srgb, #FF0000 50%, #0000FF)', '#800080'],
     ['color-mix(in srgb, red, blue 25%)', '#BF0040'],
     ['rgb(0 0 0 / 0.5)', '#808080'],
-  ])('T-C01 parses %s', (input, expected) => {
+  ])('parses %s', (input, expected) => {
     expect(hex(input)).toBe(expected);
   });
 
@@ -63,7 +63,7 @@ describe('colour syntaxes', () => {
     'inherit',
     'Canvas',
     'var(--x)',
-  ])('T-C01 skips %s', (input) => {
+  ])('skips %s', (input) => {
     expect(colorToHex(input)).toEqual({ kind: 'skip' });
   });
 
@@ -73,7 +73,7 @@ describe('colour syntaxes', () => {
     expect(colorToHex('solid')).toBeNull();
   });
 
-  it('T-C02 converts to OKLCH', () => {
+  it('converts to OKLCH', () => {
     const red = hexToOklch('#FF0000');
     expect(red.L).toBeCloseTo(0.628, 3);
     expect(red.C).toBeCloseTo(0.2577, 4);
@@ -81,14 +81,14 @@ describe('colour syntaxes', () => {
     expect(hexToOklch('#FFFFFF').L).toBeCloseTo(1, 6);
   });
 
-  it('T-C03 round-trips all 148 named colours', () => {
+  it('round-trips all 148 named colours', () => {
     expect(NAMED_COLORS.size).toBe(148);
     for (const [, value] of NAMED_COLORS) {
       expect(oklchToHex(hexToOklch(value))).toBe(value);
     }
   });
 
-  it('T-C04 computes WCAG contrast', () => {
+  it('computes WCAG contrast', () => {
     expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     expect(contrast('#2563EB', '#FFFFFF')).toBeCloseTo(5.17, 2);
     expect(contrast('#3B82F6', '#FFFFFF')).toBeCloseTo(3.68, 2);
@@ -116,8 +116,8 @@ const values = (colors: ReturnType<typeof derivePalette>['colors']) =>
     Object.entries(colors).map(([key, leaf]) => [key, leaf.value]),
   );
 
-describe('worked examples of 3.6.7', () => {
-  it('T-C05 example 1', () => {
+describe('worked colour examples', () => {
+  it('example 1', () => {
     const result = paletteOf(
       ':root{--brand:#635BFF}.btn-primary{background:#6259FA}a{color:#635BFF}body{color:#0A2540;background:#FFFFFF}',
     );
@@ -134,7 +134,7 @@ describe('worked examples of 3.6.7', () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it('T-C06 example 2 (shadcn)', () => {
+  it('example 2 (shadcn)', () => {
     const result = paletteOf(
       ':root{--primary: 221.2 83.2% 53.3%}.btn{background-color:hsl(var(--primary))}',
     );
@@ -147,7 +147,7 @@ describe('worked examples of 3.6.7', () => {
     expect(result.colors.link.value).toBe('#2563EB');
   });
 
-  it('T-C07 example 3 (darkened primary)', () => {
+  it('example 3 (darkened primary)', () => {
     const result = paletteOf(
       'button{background:#3B82F6;color:#fff}',
       '<meta name="theme-color" content="#3B82F6">',
@@ -162,7 +162,7 @@ describe('worked examples of 3.6.7', () => {
     expect(result.warnings).toEqual(['primary_darkened']);
   });
 
-  it('T-C08 example 4 (light brand colour)', () => {
+  it('example 4 (light brand colour)', () => {
     const result = paletteOf(
       '.cta{background:#FFD400;color:#111}a{color:#111}',
     );
@@ -175,7 +175,7 @@ describe('worked examples of 3.6.7', () => {
     expect(result.colors.primary.confidence).toBe(0.7);
   });
 
-  it('T-C09 example 5 (monochrome)', () => {
+  it('example 5 (monochrome)', () => {
     const result = paletteOf(
       'button{background:#000;color:#fff}',
       '<meta name="theme-color" content="#000000">',
@@ -189,7 +189,7 @@ describe('worked examples of 3.6.7', () => {
     expect(result.colors.primary.confidence).toBe(0.7);
   });
 
-  it('T-C10 example 6 (dark site, gradient)', () => {
+  it('example 6 (dark site, gradient)', () => {
     const result = paletteOf(
       'body{background:#0B0D12;color:#F7F8F8}.btn{background:linear-gradient(135deg,#7C3AED,#DB2777)}a{color:#A78BFA}',
     );
@@ -228,7 +228,7 @@ describe('worked examples of 3.6.7', () => {
 });
 
 describe('contrast guarantees', () => {
-  it('T-C11 1,000 seeded random primaries pass every asserted pair', () => {
+  it('1,000 seeded random primaries pass every asserted pair', () => {
     let seed = 42;
     const random = () => {
       seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;

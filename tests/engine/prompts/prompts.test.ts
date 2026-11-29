@@ -124,7 +124,7 @@ describe('strict schemas for plan and patch', () => {
   });
 });
 
-describe('wrapping of dynamic text (4.5.8)', () => {
+describe('wrapping of dynamic text', () => {
   it('cleans control, zero-width, and direction characters and line breaks', () => {
     const dirty = `a${String.fromCharCode(0)}b\u200bc\u202ed\r\ne\nf\u2066`;
     expect(cleanPromptText(dirty)).toBe('abcd e f');
@@ -146,7 +146,7 @@ describe('wrapping of dynamic text (4.5.8)', () => {
 });
 
 describe('plan prompt', () => {
-  it('builds the user message of 4.5.4', () => {
+  it('builds the plan user message', () => {
     expect(
       buildPlanUser({
         brandName: 'Acme',
@@ -215,7 +215,7 @@ describe('write prompt', () => {
     { slot: 'cta', text: 'Book a demo' },
   ];
 
-  it('holds the sections in the order of 4.5.1 and no theme values', () => {
+  it('holds the sections in the fixed order and no theme values', () => {
     const user = buildWriteUser({
       brand: brandPromptView(brand),
       allowedUrls: allowedUrls(brand, 'see https://help.acme.com/reset.'),

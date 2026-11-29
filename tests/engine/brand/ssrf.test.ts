@@ -24,7 +24,7 @@ const errorOf = (input: string) => {
 };
 
 describe('normalizeUrl', () => {
-  it('T-U01 adds https:// and keeps path and query', () => {
+  it('adds https:// and keeps path and query', () => {
     expect(normalizeUrl('acme.com/pricing?x=1#top').href).toBe(
       'https://acme.com/pricing?x=1',
     );
@@ -33,7 +33,7 @@ describe('normalizeUrl', () => {
     );
   });
 
-  it('T-U02 converts an IDN to punycode and shows Unicode', () => {
+  it('converts an IDN to punycode and shows Unicode', () => {
     const url = normalizeUrl('münchen.de');
     expect(url.hostname).toBe('xn--mnchen-3ya.de');
     expect(displayHost(url)).toBe('münchen.de');
@@ -69,7 +69,7 @@ describe('normalizeUrl', () => {
       'invalid_url',
       'host_too_long',
     ],
-  ])('T-U03 rejects %s', (input, code, reason) => {
+  ])('rejects %s', (input, code, reason) => {
     expect(errorOf(input)).toEqual({ code, reason });
   });
 
@@ -87,7 +87,7 @@ describe('normalizeUrl', () => {
     'https://[::ffff:127.0.0.1]',
     'https://[::1]',
     'https://169.254.169.254',
-  ])('T-U04 blocks the odd IP form %s', (input) => {
+  ])('blocks the odd IP form %s', (input) => {
     expect(errorOf(input)).toEqual({
       code: 'url_blocked',
       reason: 'private_address',
@@ -168,7 +168,7 @@ describe('isBlockedAddress', () => {
   it.each([
     ...BLOCKED_IPV4_RANGES,
     ...BLOCKED_IPV6_RANGES,
-  ])('T-U05 blocks an address inside %s and allows one outside', (range) => {
+  ])('blocks an address inside %s and allows one outside', (range) => {
     expect(isBlockedAddress(inside[range])).toBe(true);
     expect(isBlockedAddress(outside[range])).toBe(false);
   });
@@ -216,7 +216,7 @@ describe('isBlockedAddress', () => {
 });
 
 describe('originKey and registrableDomain', () => {
-  it('T-U06 builds the cache key', () => {
+  it('builds the cache key', () => {
     expect(originKey(normalizeUrl('https://www.Acme.com/pricing?x=1'))).toBe(
       'acme.com',
     );
@@ -233,7 +233,7 @@ describe('originKey and registrableDomain', () => {
     expect(key).toMatch(/^a{60}\.a{60}\.a{28}-[0-9a-f]{16}$/);
   });
 
-  it('T-U07 finds the registrable domain', () => {
+  it('finds the registrable domain', () => {
     expect(registrableDomain('a.b.co.uk')).toBe('b.co.uk');
     expect(registrableDomain('www.acme.com')).toBe('acme.com');
     expect(registrableDomain('shop.acme.com.au')).toBe('acme.com.au');

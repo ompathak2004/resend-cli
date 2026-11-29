@@ -65,7 +65,7 @@ const renderTsx = (tsx: string): Promise<string> => {
   return email.render(react.createElement(component), { pretty: false });
 };
 
-describe('M3 acceptance: one AST per email type', () => {
+describe('acceptance: one AST per email type', () => {
   it.each(
     EMAIL_TYPES,
   )('%s renders to HTML, text, and .tsx with no lint error', async (type) => {
@@ -187,7 +187,7 @@ describe('M3 acceptance: one AST per email type', () => {
   });
 });
 
-describe('renderer details (5.7)', () => {
+describe('renderer details', () => {
   it('selects the header mode from the logo', async () => {
     const wide = await renderEmail(FIXTURE_ASTS.otp, BRANDS.wide);
     expect(wide.html).toContain('class="em-logo" alt="Acme"');
@@ -287,7 +287,7 @@ describe('renderer details (5.7)', () => {
   });
 });
 
-describe('theme and CSS (5.7.1, 5.9, 5.13.3)', () => {
+describe('theme and CSS', () => {
   it('computes known contrast pairs', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     expect(contrastRatio('#767676', '#FFFFFF')).toBeCloseTo(4.54, 2);
@@ -343,7 +343,7 @@ describe('theme and CSS (5.7.1, 5.9, 5.13.3)', () => {
   });
 });
 
-describe('source rules (5.7.6)', () => {
+describe('source rules', () => {
   const files = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
       entry.isDirectory()

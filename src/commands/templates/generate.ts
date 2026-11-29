@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  statSync,
+} from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import * as p from '@clack/prompts';
 import { Command } from '@commander-js/extra-typings';
@@ -8,18 +14,22 @@ import {
   type BrandResult,
   EMAIL_TYPES,
   type EmailType,
+  type EngineDeps,
   EngineError,
   type EngineEvent,
   type GenerateResult,
+  type Session,
+  type SessionBrandOverrides,
   type TemplateVariable,
 } from '../../engine/types';
+import { openInBrowserOrLog, RESEND_URLS } from '../../lib/browser';
 import { getCancelExitCode, setSigintHandler } from '../../lib/cli-exit';
 import { type GlobalOpts, requireClient } from '../../lib/client';
 import { readFile } from '../../lib/files';
 import { buildHelpText } from '../../lib/help-text';
 import { errorMessage, outputError, outputResult } from '../../lib/output';
 import { cancelAndExit } from '../../lib/prompts';
-import { createSpinner } from '../../lib/spinner';
+import { createSpinner, withSpinner } from '../../lib/spinner';
 import { isInteractive } from '../../lib/tty';
 import { writeFileAtomic } from '../../lib/write-file-atomic';
 import {
@@ -37,6 +47,7 @@ import {
   parseVariables,
   slugify,
   TEMPLATE_ID_PATTERN,
+  usedVariableKeys,
 } from './utils';
 
 type Engine = typeof import('../../engine/index');
@@ -46,8 +57,8 @@ type Spinner = ReturnType<typeof createSpinner>;
 export const PROMPT_MAX_LENGTH = 4000;
 export const OUTPUT_FILE_MODE = 0o644;
 export const MAX_SLUG_SUFFIX = 99;
-export const DRAFT_CREATION_ENABLED = false;
 export const COST_DECIMALS = 4;
+export const PREVIOUS_TSX_FILE = 'template.prev.tsx';
 
 export const OUTPUT_FILES = {
   tsx: 'template.tsx',
@@ -82,6 +93,7 @@ const ERROR_CODES = [
   'validation_failed',
   'confirmation_required',
   'session_not_found',
+  'session_conflict',
   'file_write_error',
   'react_email_build_error',
   'react_email_render_error',
@@ -108,7 +120,17 @@ const WARNING_MESSAGES: Record<string, string> = {
     'The prompt contained something that looks like a secret. It was replaced with [REDACTED] before the model call.',
   prompt_recipient_data:
     'The prompt contains several email addresses. Use variables for recipient data.',
+  unused_variable:
+    'A --var key is not used in the email. It was not sent to Resend.',
+  session_not_saved:
+    'The generation session could not be saved. --refine does not work for this template.',
+  rule_not_saved: 'The rule could not be saved.',
+  store_schema_newer:
+    'The local AI data was written by a newer CLI version. Caches and sessions were not read or written.',
 };
+
+const REFINE_NO_CHANGE_HINT =
+  'To change colours, fonts, or the logo, pass --brand-color, --logo-url, or --font.';
 
 export interface GenerateFlags {
   url?: string;
@@ -573,7 +595,8 @@ export interface GenerateOutputInput {
   files: Partial<Record<FileKey, string>>;
   warnings: string[];
   durationMs: number;
-  created: { id: string; status: string } | null;
+  template: { id: string; status: string | null; created: boolean } | null;
+  variables?: TemplateVariable[];
 }
 
 export function buildGenerateOutput(input: GenerateOutputInput) {
@@ -585,21 +608,20 @@ export function buildGenerateOutput(input: GenerateOutputInput) {
   const warnings = Array.from(
     new Set([...input.warnings, ...result.report.warnings]),
   );
+  const template = input.template;
   return {
     object: 'template' as const,
-    id: input.created?.id ?? null,
-    created: input.created !== null,
-    status: input.created?.status ?? null,
+    id: template?.id ?? null,
+    created: template?.created ?? false,
+    status: template?.status ?? null,
     name: input.name,
     type: result.ast.type,
     subject: result.ast.subject,
     preheader: result.ast.preheader,
-    url: input.created
-      ? `https://resend.com/templates/${input.created.id}`
-      : null,
+    url: template ? RESEND_URLS.template(template.id) : null,
     out_dir: input.outDir,
     files: input.files,
-    variables: result.ast.variables.map((entry) => ({
+    variables: (input.variables ?? result.ast.variables).map((entry) => ({
       key: entry.key,
       type: entry.type,
       ...(entry.fallbackValue === undefined
@@ -621,7 +643,19 @@ export function buildGenerateOutput(input: GenerateOutputInput) {
         (entry) => entry.severity === 'warn',
       ).length,
     },
-    warnings: warnings.map(warningEntry),
+    warnings: warnings.map((code) =>
+      code === 'refine_rejected'
+        ? {
+            code,
+            message: `The change was not applied.${result.report.message ? ` ${result.report.message}` : ''}`,
+          }
+        : code === 'refine_no_change'
+          ? {
+              code,
+              message: `The model made no change${result.report.message ? `: ${result.report.message}` : '.'} ${REFINE_NO_CHANGE_HINT}`,
+            }
+          : warningEntry(code),
+    ),
     usage: {
       model: modelName(usage.model),
       model_calls: usage.calls,
@@ -655,9 +689,13 @@ const printInteractive = (
 ): void => {
   const plural = (n: number, word: string) =>
     `${n} ${word}${n === 1 ? '' : 's'}`;
-  const head = output.id
-    ? `Template created: ${output.id} (draft, not published)`
-    : 'Template files written (no template created in Resend)';
+  const head = !output.id
+    ? 'Template files written (no template created in Resend)'
+    : output.created
+      ? `Template created: ${output.id} (draft, not published)`
+      : output.status
+        ? `Template updated: ${output.id} (${output.status}, changes not published)`
+        : `Template files updated: ${output.id} (the Resend template was not changed)`;
   const lines = [
     head,
     `  Name     ${output.name}`,
@@ -667,6 +705,12 @@ const printInteractive = (
     output.usage.model_calls === 0
       ? `  Cost     about $${output.cost_estimate.amount.toFixed(COST_DECIMALS)} (cached result, 0 model calls)`
       : `  Cost     about $${output.cost_estimate.amount.toFixed(COST_DECIMALS)} (${plural(output.usage.model_calls, 'model call')}, ${output.usage.input_tokens} input and ${output.usage.output_tokens} output tokens)`,
+    ...output.warnings
+      .filter(
+        (entry) =>
+          entry.code === 'refine_no_change' || entry.code === 'refine_rejected',
+      )
+      .map((entry) => `  Note     ${entry.message}`),
     '',
     'Next steps:',
   ];
@@ -902,6 +946,39 @@ const askColor = async (): Promise<string> => {
   return normalizeHexColor(value) as string;
 };
 
+const toSdkVariables = (variables: TemplateVariable[]) =>
+  variables.map((entry) =>
+    entry.type === 'number'
+      ? {
+          key: entry.key,
+          type: 'number' as const,
+          ...(typeof entry.fallbackValue === 'number'
+            ? { fallbackValue: entry.fallbackValue }
+            : {}),
+        }
+      : {
+          key: entry.key,
+          type: 'string' as const,
+          ...(entry.fallbackValue === undefined
+            ? {}
+            : { fallbackValue: String(entry.fallbackValue) }),
+        },
+  );
+
+export function sentVariables(
+  result: Pick<GenerateResult, 'ast' | 'html' | 'text'>,
+  flagVariables: TemplateVariable[],
+): { variables: TemplateVariable[]; unused: string[] } {
+  const used = new Set(
+    usedVariableKeys(`${result.ast.subject}\n${result.html}\n${result.text}`),
+  );
+  const variables = result.ast.variables.filter((entry) => used.has(entry.key));
+  const unused = flagVariables
+    .map((entry) => entry.key)
+    .filter((key) => !used.has(key));
+  return { variables, unused };
+}
+
 const createDraft = async (
   resend: Resend,
   payload: {
@@ -912,11 +989,7 @@ const createDraft = async (
     variables: TemplateVariable[];
   },
   globalOpts: GlobalOpts,
-): Promise<{ id: string; status: string } | null> => {
-  if (!DRAFT_CREATION_ENABLED) {
-    return null;
-  }
-  const { withSpinner } = await import('../../lib/spinner');
+): Promise<{ id: string }> => {
   const data = await withSpinner(
     'Creating draft template...',
     () =>
@@ -926,29 +999,379 @@ const createDraft = async (
           html: payload.html,
           text: payload.text,
           subject: payload.subject,
-          variables: payload.variables.map((entry) =>
-            entry.type === 'number'
-              ? {
-                  key: entry.key,
-                  type: 'number' as const,
-                  ...(typeof entry.fallbackValue === 'number'
-                    ? { fallbackValue: entry.fallbackValue }
-                    : {}),
-                }
-              : {
-                  key: entry.key,
-                  type: 'string' as const,
-                  ...(entry.fallbackValue === undefined
-                    ? {}
-                    : { fallbackValue: String(entry.fallbackValue) }),
-                },
-          ),
+          variables: toSdkVariables(payload.variables),
         }),
       ),
     'create_error',
     globalOpts,
   );
-  return { id: data.id, status: 'draft' };
+  return { id: data.id };
+};
+
+interface RemoteTemplate {
+  status: string;
+  updatedAt: string;
+}
+
+const readRemote = async (
+  resend: Resend,
+  id: string,
+): Promise<RemoteTemplate | undefined> => {
+  try {
+    const { data } = await resend.templates.get(id);
+    return data
+      ? { status: data.status, updatedAt: data.updated_at }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const plural = (count: number, word: string): string =>
+  `${count} ${word}${count === 1 ? '' : 's'}`;
+
+const lastTurn = (session: Pick<Session, 'log'>): number =>
+  session.log[session.log.length - 1]?.turn ?? 0;
+
+const failValidation = (
+  result: GenerateResult,
+  outDir: string,
+  globalOpts: GlobalOpts,
+  outcome: string,
+): never => {
+  const errors = result.report.issues.filter(
+    (entry) => entry.severity === 'error',
+  );
+  const rules = Array.from(new Set(errors.map((entry) => entry.rule)));
+  return fail(
+    globalOpts,
+    'validation_failed',
+    `The email did not pass ${plural(errors.length, 'check')} after ${plural(result.report.repairRounds, 'repair round')} (${rules.slice(0, 3).join(', ')}). ${outcome} See ${join(outDir, OUTPUT_FILES.report)}.`,
+  );
+};
+
+const confirmLinks = async (
+  ctx: {
+    result: GenerateResult;
+    outDir: string;
+    opts: GenerateFlags;
+    globalOpts: GlobalOpts;
+    interactive: boolean;
+    fallbackHost?: string | null;
+  },
+  warnings: string[],
+): Promise<void> => {
+  const { result, outDir, opts, globalOpts, interactive } = ctx;
+  const brandHost = brandHostOf(result.brandKit) ?? ctx.fallbackHost ?? null;
+  const foreign = foreignLinkHosts(result.ast, brandHost);
+  if (foreign.length === 0) {
+    return;
+  }
+  if (opts.yes) {
+    warnings.push('link_domain_mismatch');
+    return;
+  }
+  if (interactive) {
+    for (const host of foreign) {
+      const keep = await p.confirm({
+        message: `This email links to ${host}. The brand is ${brandHost ?? 'not set'}. Keep this link?`,
+      });
+      if (p.isCancel(keep) || !keep) {
+        cancelAndExit('Cancelled.');
+      }
+    }
+    return;
+  }
+  fail(
+    globalOpts,
+    'confirmation_required',
+    `This email links to ${foreign.join(', ')}, which is not ${brandHost ?? 'the brand host'}. Files are in ${outDir}. Pass --yes to accept the link and create the template.`,
+  );
+};
+
+const resultFiles = (result: GenerateResult) => ({
+  ...(result.html !== ''
+    ? { tsx: result.tsx, html: result.html, text: result.text }
+    : {}),
+  ast: json(result.ast),
+  brand_kit: json(result.brandKit),
+  report: json(result.report),
+});
+
+const saveSessionQuietly = async (
+  engine: Engine,
+  deps: EngineDeps,
+  id: string,
+  session: Session,
+  warnings: string[],
+  globalOpts: GlobalOpts,
+): Promise<void> => {
+  try {
+    await engine.saveSession(id, session, deps);
+  } catch (err) {
+    if (err instanceof EngineError && err.code === 'session_conflict') {
+      fail(globalOpts, err.code, err.message);
+    }
+    warnings.push('session_not_saved');
+  }
+};
+
+const backupTsx = (outDir: string, globalOpts: GlobalOpts): void => {
+  const current = join(outDir, OUTPUT_FILES.tsx);
+  if (!existsSync(current)) {
+    return;
+  }
+  const backup = join(outDir, PREVIOUS_TSX_FILE);
+  try {
+    copyFileSync(current, backup);
+  } catch (err) {
+    fail(
+      globalOpts,
+      'file_write_error',
+      `Could not write ${backup} (${errorMessage(err, 'unknown error')}).`,
+    );
+  }
+};
+
+export const sessionNotFoundMessage = (id: string): string =>
+  `No generation session for template ${id} on this machine. --refine works only for templates that "resend templates generate" created with this config directory. To change another template, use "resend templates update <id>" or the dashboard editor. A run with --no-create creates no template and saves no session.`;
+
+interface RunContext {
+  engine: Engine;
+  deps: EngineDeps;
+  flags: CheckedFlags;
+  opts: GenerateFlags;
+  globalOpts: GlobalOpts;
+  interactive: boolean;
+  progress: Progress;
+  progressState: { url?: string };
+  resend: Resend | undefined;
+  storeWarnings: string[];
+  started: number;
+  handleError: (err: unknown, out?: string) => never;
+}
+
+const runRefine = async (
+  ctx: RunContext,
+  templateId: string,
+  prompt: string | undefined,
+): Promise<void> => {
+  const { engine, deps, flags, opts, globalOpts, interactive, progress } = ctx;
+  let session: Session | undefined;
+  try {
+    session = await engine.loadSession(templateId, deps);
+  } catch {
+    session = undefined;
+  }
+  if (!session) {
+    return fail(
+      globalOpts,
+      'session_not_found',
+      sessionNotFoundMessage(templateId),
+    );
+  }
+
+  let remote: RemoteTemplate | undefined;
+  if (ctx.resend) {
+    const resend = ctx.resend;
+    const data = await withSpinner(
+      'Reading the template from Resend...',
+      () => resend.templates.get(templateId),
+      'update_error',
+      globalOpts,
+    );
+    remote = { status: data.status, updatedAt: data.updated_at };
+    if (remote.updatedAt !== session.remoteUpdatedAt && !opts.yes) {
+      if (interactive) {
+        const proceed = await p.confirm({
+          message:
+            'This template was changed in the dashboard after the last generation. The refine replaces those changes. Continue?',
+        });
+        if (p.isCancel(proceed) || !proceed) {
+          cancelAndExit('Cancelled.');
+        }
+      } else {
+        fail(
+          globalOpts,
+          'confirmation_required',
+          `Template ${templateId} was changed outside this command after the last generation. The refine replaces those changes. Pass --yes to continue.`,
+        );
+      }
+    }
+  }
+
+  const overrides: SessionBrandOverrides = {
+    ...(session.brandOverrides ?? {}),
+    ...(flags.brandColor ? { brandColor: flags.brandColor } : {}),
+    ...(flags.logoUrl ? { logoUrl: flags.logoUrl } : {}),
+    ...(flags.font ? { font: flags.font } : {}),
+  };
+  const warnings = [...ctx.storeWarnings];
+  ctx.progressState.url = session.url;
+  let brand: BrandResult;
+  try {
+    brand = await runBrand(engine, deps, {
+      ...(session.url ? { url: session.url } : {}),
+      overrides,
+      noCache: !opts.cache,
+      refreshBrand: Boolean(opts.refreshBrand),
+    });
+  } catch (err) {
+    if (deps.signal?.aborted || !(err instanceof EngineError)) {
+      return ctx.handleError(err);
+    }
+    progress.clear();
+    try {
+      brand = await runBrand(engine, deps, {
+        overrides,
+        noCache: !opts.cache,
+        refreshBrand: false,
+      });
+    } catch (inner) {
+      return ctx.handleError(inner);
+    }
+    warnings.push('source_blocked');
+  }
+  if (brand.blocked) {
+    warnings.push('source_blocked');
+  }
+
+  progress.start(prompt ? 'Applying the change...' : 'Checking the email...');
+  let result: GenerateResult;
+  try {
+    result = await engine.refineTemplate(
+      {
+        templateId,
+        ...(prompt ? { request: prompt } : {}),
+        brandKit: brand.kit,
+        refreshBrand: Boolean(opts.refreshBrand),
+        reasoningEffort: flags.reasoningEffort,
+        approvedDomains: flags.logoUrl ? [hostLabel(flags.logoUrl)] : [],
+      },
+      deps,
+    );
+  } catch (err) {
+    return ctx.handleError(err);
+  }
+  progress.clear();
+
+  let current: Session | undefined;
+  try {
+    current = await engine.loadSession(templateId, deps);
+  } catch {
+    current = undefined;
+  }
+  if (
+    !current ||
+    lastTurn(current) !== lastTurn(session) ||
+    lastTurn(result.session) !== lastTurn(session) + 1
+  ) {
+    return fail(
+      globalOpts,
+      'session_conflict',
+      engine.sessionConflict(templateId).message,
+    );
+  }
+
+  const name =
+    flags.name ??
+    session.name ??
+    deriveTemplateName(result.ast.subject, result.ast.type);
+  const outDir =
+    flags.out ?? session.outDir ?? chooseOutDir(slugify(name, result.ast.type));
+  progress.start('Writing files...');
+  backupTsx(outDir, globalOpts);
+  const files = writeOutputFiles(outDir, resultFiles(result), globalOpts);
+  progress.stop(`Files written to ${displayPath(outDir)}`);
+
+  if (result.status === 'validation_failed') {
+    failValidation(result, outDir, globalOpts, 'The template was not updated.');
+  }
+
+  const { variables } = sentVariables(result, []);
+  let remoteUpdatedAt = session.remoteUpdatedAt;
+  if (ctx.resend) {
+    const resend = ctx.resend;
+    await confirmLinks(
+      {
+        result,
+        outDir,
+        opts,
+        globalOpts,
+        interactive,
+        fallbackHost: session.url ? hostLabel(session.url) : null,
+      },
+      warnings,
+    );
+    await withSpinner(
+      'Updating the template...',
+      () =>
+        resend.templates.update(templateId, {
+          html: result.html,
+          text: result.text,
+          subject: result.ast.subject,
+          variables: toSdkVariables(variables),
+          ...(flags.name ? { name: flags.name } : {}),
+        }),
+      'update_error',
+      globalOpts,
+    );
+    remoteUpdatedAt = (await readRemote(resend, templateId))?.updatedAt;
+  }
+
+  await saveSessionQuietly(
+    engine,
+    deps,
+    templateId,
+    {
+      ...result.session,
+      outDir,
+      name: flags.name ?? session.name ?? name,
+      ...(remoteUpdatedAt ? { remoteUpdatedAt } : {}),
+      brandOverrides: overrides,
+    },
+    warnings,
+    globalOpts,
+  );
+
+  if (interactive && prompt && engine.STANDING_RULE_PATTERN.test(prompt)) {
+    const save = await p.confirm({
+      message: 'Save this as a rule for later emails?',
+    });
+    if (!p.isCancel(save) && save) {
+      try {
+        await engine.addCorrection(prompt, engine.GLOBAL_SCOPE, deps);
+      } catch {
+        warnings.push('rule_not_saved');
+      }
+    }
+  }
+
+  if (opts.open && ctx.resend) {
+    await openInBrowserOrLog(RESEND_URLS.template(templateId), globalOpts);
+  }
+
+  const output = buildGenerateOutput({
+    result,
+    brand,
+    ...(session.url ? { url: session.url } : {}),
+    name,
+    outDir,
+    files,
+    warnings,
+    durationMs: Date.now() - ctx.started,
+    variables,
+    template: {
+      id: templateId,
+      status: remote?.status ?? null,
+      created: false,
+    },
+  });
+  if (interactive) {
+    printInteractive(output);
+  } else {
+    outputResult(output, { json: globalOpts.json });
+  }
 };
 
 export const generateTemplateCommand = new Command('generate')
@@ -1020,6 +1443,11 @@ command fails unless --brand-color or --yes is set.`,
     const globalOpts = cmd.optsWithGlobals() as GlobalOpts;
     const interactive = isInteractive() && !globalOpts.json;
     const flags = checkFlags(opts as GenerateFlags, globalOpts);
+    const refineOnlyTheme =
+      opts.refine !== undefined &&
+      Boolean(
+        flags.brandColor || flags.logoUrl || flags.font || opts.refreshBrand,
+      );
 
     let prompt: string | undefined;
     if (promptArg === '-') {
@@ -1039,7 +1467,7 @@ command fails unless --brand-color or --yes is set.`,
               : undefined,
       });
       prompt = checkPromptText(asked, globalOpts);
-    } else if (opts.refine === undefined) {
+    } else if (!refineOnlyTheme) {
       checkPromptText('', globalOpts);
     }
 
@@ -1072,7 +1500,7 @@ command fails unless --brand-color or --yes is set.`,
       process.exit(getCancelExitCode());
     });
 
-    let deps: ReturnType<AiRuntime['createAiRuntime']>;
+    let deps: EngineDeps;
     try {
       deps = runtime.createAiRuntime({
         signal: controller.signal,
@@ -1084,6 +1512,8 @@ command fails unless --brand-color or --yes is set.`,
       }
       throw err;
     }
+    const prepared = await engine.prepareStore(deps.store);
+    deps = { ...deps, store: prepared.store };
 
     const handleError = (err: unknown, out?: string): never => {
       if (isAbort(err, controller.signal)) {
@@ -1095,33 +1525,31 @@ command fails unless --brand-color or --yes is set.`,
         return fail(
           globalOpts,
           err.code,
-          engineErrorMessage(err, { url: flags.url, out }),
-        );
-      }
-      if ((err as { code?: string })?.code === 'not_implemented') {
-        return fail(
-          globalOpts,
-          'not_implemented',
-          '--refine is not available yet in this version.',
+          err.code === 'session_not_found' && opts.refine
+            ? sessionNotFoundMessage(opts.refine)
+            : engineErrorMessage(err, { url: flags.url, out }),
         );
       }
       throw err;
     };
 
+    const ctx: RunContext = {
+      engine,
+      deps,
+      flags,
+      opts: opts as GenerateFlags,
+      globalOpts,
+      interactive,
+      progress,
+      progressState,
+      resend,
+      storeWarnings: prepared.warnings,
+      started,
+      handleError,
+    };
+
     if (opts.refine !== undefined) {
-      try {
-        await engine.refineTemplate(
-          {
-            templateId: opts.refine,
-            ...(prompt ? { request: prompt } : {}),
-            refreshBrand: Boolean(opts.refreshBrand),
-            reasoningEffort: flags.reasoningEffort,
-          },
-          deps,
-        );
-      } catch (err) {
-        handleError(err);
-      }
+      await runRefine(ctx, opts.refine.toLowerCase(), prompt);
       return;
     }
 
@@ -1195,79 +1623,62 @@ command fails unless --brand-color or --yes is set.`,
       flags.name,
     );
     const outDir = chooseOutDir(slugify(name, result.ast.type), flags.out);
-    const rendered = result.html !== '';
     progress.start('Writing files...');
-    const files = writeOutputFiles(
-      outDir,
-      {
-        ...(rendered
-          ? { tsx: result.tsx, html: result.html, text: result.text }
-          : {}),
-        ast: json(result.ast),
-        brand_kit: json(result.brandKit),
-        report: json(result.report),
-      },
-      globalOpts,
-    );
+    const files = writeOutputFiles(outDir, resultFiles(result), globalOpts);
     progress.stop(`Files written to ${displayPath(outDir)}`);
 
     if (result.status === 'validation_failed') {
-      const rules = Array.from(
-        new Set(
-          result.report.issues
-            .filter((entry) => entry.severity === 'error')
-            .map((entry) => entry.rule),
-        ),
-      );
-      const count = result.report.issues.filter(
-        (entry) => entry.severity === 'error',
-      ).length;
-      fail(
-        globalOpts,
-        'validation_failed',
-        `The email did not pass ${count} checks after 2 repair rounds (${rules.slice(0, 3).join(', ')}). No template was created. See ${join(outDir, OUTPUT_FILES.report)}.`,
-      );
+      failValidation(result, outDir, globalOpts, 'No template was created.');
     }
 
-    const warnings = [...brand.warnings];
-    let created: { id: string; status: string } | null = null;
-    if (resend && DRAFT_CREATION_ENABLED) {
-      const foreign = foreignLinkHosts(
-        result.ast,
-        brandHostOf(result.brandKit),
+    const warnings = [...prepared.warnings, ...brand.warnings];
+    const sent = sentVariables(result, flags.variables);
+    if (sent.unused.length > 0) {
+      warnings.push('unused_variable');
+    }
+    let template: GenerateOutputInput['template'] = null;
+    if (resend) {
+      await confirmLinks(
+        {
+          result,
+          outDir,
+          opts: opts as GenerateFlags,
+          globalOpts,
+          interactive,
+        },
+        warnings,
       );
-      const brandHost = brandHostOf(result.brandKit) ?? 'not set';
-      if (foreign.length > 0) {
-        if (opts.yes) {
-          warnings.push('link_domain_mismatch');
-        } else if (interactive) {
-          for (const host of foreign) {
-            const keep = await p.confirm({
-              message: `This email links to ${host}. The brand is ${brandHost}. Keep this link?`,
-            });
-            if (p.isCancel(keep) || !keep) {
-              cancelAndExit('Cancelled.');
-            }
-          }
-        } else {
-          fail(
-            globalOpts,
-            'confirmation_required',
-            `This email links to ${foreign.join(', ')}, which is not ${brandHost}. Files are in ${outDir}. Pass --yes to accept the link and create the template.`,
-          );
-        }
-      }
-      created = await createDraft(
+      const created = await createDraft(
         resend,
         {
           name,
           html: result.html,
           text: result.text,
           subject: result.ast.subject,
-          variables: result.ast.variables,
+          variables: sent.variables,
         },
         globalOpts,
       );
+      template = { id: created.id, status: 'draft', created: true };
+      const remote = await readRemote(resend, created.id);
+      await saveSessionQuietly(
+        engine,
+        deps,
+        created.id,
+        {
+          ...result.session,
+          outDir,
+          name,
+          ...(brand.input.url ? { url: brand.input.url } : {}),
+          ...(remote ? { remoteUpdatedAt: remote.updatedAt } : {}),
+          brandOverrides: brand.input.overrides,
+        },
+        warnings,
+        globalOpts,
+      );
+      if (opts.open) {
+        await openInBrowserOrLog(RESEND_URLS.template(created.id), globalOpts);
+      }
     }
 
     const output = buildGenerateOutput({
@@ -1279,7 +1690,8 @@ command fails unless --brand-color or --yes is set.`,
       files,
       warnings,
       durationMs: Date.now() - started,
-      created,
+      template,
+      variables: sent.variables,
     });
     if (interactive) {
       printInteractive(output);

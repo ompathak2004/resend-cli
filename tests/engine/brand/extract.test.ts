@@ -150,7 +150,7 @@ describe('saved sites give the expected brand kit', () => {
     expect(kits['wordpress-kettle'].colors.background.value).toBe('#FFFDF8');
   });
 
-  it('T-X07 no kit string comes from hostile text', async () => {
+  it('no kit string comes from hostile text', async () => {
     for (const name of SITES) {
       const { result } = await runSite(name);
       for (const text of strings(result.kit)) {
@@ -162,7 +162,7 @@ describe('saved sites give the expected brand kit', () => {
 });
 
 describe('caching', () => {
-  it('T-X01 two runs give byte-identical kits', async () => {
+  it('two runs give byte-identical kits', async () => {
     const first = await runSite('nextfont-orbit');
     const second = await runSite('nextfont-orbit');
     expect(JSON.stringify(second.result.kit)).toBe(
@@ -173,7 +173,7 @@ describe('caching', () => {
     );
   });
 
-  it('T-X02 a second run makes zero transport calls', async () => {
+  it('a second run makes zero transport calls', async () => {
     const store = createMemoryStore();
     const first = await runSite('shadcn-lumen', { store });
     expect(store.files.has(brandKitPath('lumen.example'))).toBe(true);
@@ -188,7 +188,7 @@ describe('caching', () => {
     ]);
   });
 
-  it('T-X03 a different EXTRACTOR_VERSION is a miss', async () => {
+  it('a different EXTRACTOR_VERSION is a miss', async () => {
     const store = createMemoryStore();
     await runSite('shadcn-lumen', { store });
     const path = brandKitPath('lumen.example');
@@ -209,7 +209,7 @@ describe('caching', () => {
     expect(run.fixture.calls.length).toBeGreaterThan(0);
   });
 
-  it('T-X04 after 7 days revalidates through L1 with 304 and keeps the kit', async () => {
+  it('after 7 days revalidates through L1 with 304 and keeps the kit', async () => {
     const store = createMemoryStore();
     const clock = createFakeClock();
     let revalidating = false;
@@ -259,7 +259,7 @@ describe('caching', () => {
     expect(two.kit).toEqual(one.kit);
   });
 
-  it('T-X05 --refresh-brand and --no-cache read no cache but still write it', async () => {
+  it('--refresh-brand and --no-cache read no cache but still write it', async () => {
     for (const extra of [{ refreshBrand: true }, { noCache: true }]) {
       const store = createMemoryStore();
       await runSite('shadcn-lumen', { store });
@@ -273,7 +273,7 @@ describe('caching', () => {
     }
   });
 
-  it('T-X06 saved overrides apply as memory and survive a rebuild', async () => {
+  it('saved overrides apply as memory and survive a rebuild', async () => {
     const store = createMemoryStore();
     const clock = createFakeClock();
     await saveBrandOverrides(
@@ -381,7 +381,7 @@ const pageCalls = (fixture: { calls: { url: string }[] }) =>
   fixture.calls.filter((c) => !c.url.endsWith('/robots.txt'));
 
 describe('robots.txt decision table, end to end', () => {
-  it('E01 / D3 no robots.txt: reads the page', async () => {
+  it('no robots.txt: reads the page', async () => {
     const { result, fixture } = await run(acmeRoutes());
     expect(result.blocked).toBeNull();
     expect(result.level).toBe('high');
@@ -390,7 +390,7 @@ describe('robots.txt decision table, end to end', () => {
 
   it.each([
     500, 503, 429,
-  ])('E02 / D4 / D5 robots.txt status %i: blocked, no page request', async (status) => {
+  ])('robots.txt status %i: blocked, no page request', async (status) => {
     const { result, fixture, store } = await run(
       acmeRoutes({ 'https://acme.com/robots.txt': { status } }),
     );
@@ -404,7 +404,7 @@ describe('robots.txt decision table, end to end', () => {
     expect(store.files.has(brandKitPath('acme.com'))).toBe(false);
   });
 
-  it('E03 / D7 a Disallow rule: blocked, no page request', async () => {
+  it('a Disallow rule: blocked, no page request', async () => {
     const { result, fixture } = await run(
       acmeRoutes({
         'https://acme.com/robots.txt': {
@@ -421,7 +421,7 @@ describe('robots.txt decision table, end to end', () => {
     expect(pageCalls(fixture)).toEqual([]);
   });
 
-  it('D6 a network failure on robots.txt is unreachable and reads nothing', async () => {
+  it('a network failure on robots.txt is unreachable and reads nothing', async () => {
     const { result, fixture } = await run(
       acmeRoutes({
         'https://acme.com/robots.txt': { error: { code: 'CERT_HAS_EXPIRED' } },
@@ -434,7 +434,7 @@ describe('robots.txt decision table, end to end', () => {
     expect(pageCalls(fixture)).toEqual([]);
   });
 
-  it('D8 a disallowed asset is skipped with a warning', async () => {
+  it('a disallowed asset is skipped with a warning', async () => {
     const { result, fixture } = await run(
       acmeRoutes({
         'https://acme.com/robots.txt': {
@@ -451,18 +451,18 @@ describe('robots.txt decision table, end to end', () => {
 
   it.each([
     [
-      'D9 Content-Signal ai-input=no',
+      'Content-Signal ai-input=no',
       'User-agent: *\nContent-Signal: ai-input=no',
       {},
       'ai_input_no',
     ],
     [
-      'D11 Claude-User disallowed',
+      'Claude-User disallowed',
       'User-agent: Claude-User\nDisallow: /',
       {},
       'ai_agents_disallowed',
     ],
-    ['D12 X-Robots-Tag noai', '', { 'x-robots-tag': 'noai' }, 'ai_input_no'],
+    ['X-Robots-Tag noai', '', { 'x-robots-tag': 'noai' }, 'ai_input_no'],
   ])('%s runs in no-page-text mode', async (_name, robots, headers, warning) => {
     const { result, store } = await run(
       acmeRoutes({
@@ -489,7 +489,7 @@ describe('robots.txt decision table, end to end', () => {
     expect(store.files.has(httpCachePath('https://acme.com/'))).toBe(false);
   });
 
-  it('D10 ai-train=no has no effect', async () => {
+  it('ai-train=no has no effect', async () => {
     const { result } = await run(
       acmeRoutes({
         'https://acme.com/robots.txt': {
@@ -501,7 +501,7 @@ describe('robots.txt decision table, end to end', () => {
     expect(result.kit.voice.excerpts.value.length).toBeGreaterThan(0);
   });
 
-  it('D13 noindex has no effect', async () => {
+  it('noindex has no effect', async () => {
     const { result } = await run(
       acmeRoutes({
         'https://acme.com/': {
@@ -518,13 +518,13 @@ describe('robots.txt decision table, end to end', () => {
 describe('page failures', () => {
   it.each([
     [
-      'E04 cf-mitigated header',
+      'cf-mitigated header',
       { status: 403, headers: { 'cf-mitigated': 'challenge' } },
       'bot_wall',
       'challenge',
     ],
     [
-      'E04 challenge body with 200',
+      'challenge body with 200',
       {
         status: 200,
         headers: HTML_HEADERS,
@@ -533,18 +533,18 @@ describe('page failures', () => {
       'bot_wall',
       'challenge',
     ],
-    ['E05 / D14 HTTP 402', { status: 402 }, 'bot_wall', 'payment_required'],
+    ['HTTP 402', { status: 402 }, 'bot_wall', 'payment_required'],
     ['HTTP 429', { status: 429 }, 'bot_wall', 'rate_limited'],
-    ['E30 login wall 401', { status: 401 }, 'url_fetch_error', 'login_wall'],
+    ['login wall 401', { status: 401 }, 'url_fetch_error', 'login_wall'],
     [
-      'E30 login wall 403',
+      'login wall 403',
       { status: 403, body: 'Forbidden' },
       'url_fetch_error',
       'login_wall',
     ],
     ['404', { status: 404 }, 'url_fetch_error', 'http_404'],
     [
-      'E28 not HTML',
+      'not HTML',
       {
         status: 200,
         headers: { 'content-type': 'application/pdf' },
@@ -569,7 +569,7 @@ describe('page failures', () => {
     expect(result.level).toBe('none');
   });
 
-  it('E27 retries a timeout once, then blocks', async () => {
+  it('retries a timeout once, then blocks', async () => {
     const { result, fixture, deps } = await run(
       acmeRoutes({ 'https://acme.com/': { error: { code: 'ETIMEDOUT' } } }),
     );
@@ -581,7 +581,7 @@ describe('page failures', () => {
     expect(deps.clock.sleeps).toContain(1_000);
   });
 
-  it('E27 a 503 without challenge marks is retried once', async () => {
+  it('a 503 without challenge marks is retried once', async () => {
     let calls = 0;
     const { result } = await run(
       acmeRoutes({
@@ -597,7 +597,7 @@ describe('page failures', () => {
     expect(result.blocked).toBeNull();
   });
 
-  it('E25 / F6 a DNS failure tries the www form once', async () => {
+  it('a DNS failure tries the www form once', async () => {
     const { result, fixture } = await run(
       {
         'https://www.acme.com/robots.txt': { status: 404 },
@@ -631,7 +631,7 @@ describe('page failures', () => {
     });
   });
 
-  it('E23 a redirect loop is blocked', async () => {
+  it('a redirect loop is blocked', async () => {
     const { result } = await run(
       acmeRoutes({
         'https://acme.com/': { status: 302, headers: { location: '/a' } },
@@ -646,7 +646,7 @@ describe('page failures', () => {
 });
 
 describe('address and URL errors are thrown', () => {
-  it('E22 a redirect to http', async () => {
+  it('a redirect to http', async () => {
     expect(
       await thrown(
         run(
@@ -661,7 +661,7 @@ describe('address and URL errors are thrown', () => {
     ).toEqual({ code: 'url_blocked', reason: 'not_https' });
   });
 
-  it('E24 a redirect into a private range sends no request to it', async () => {
+  it('a redirect into a private range sends no request to it', async () => {
     const fixture = createFixtureTransport(
       acmeRoutes({
         'https://acme.com/': {
@@ -684,7 +684,7 @@ describe('address and URL errors are thrown', () => {
     ]);
   });
 
-  it('E24 a host that resolves to the metadata address sends nothing', async () => {
+  it('a host that resolves to the metadata address sends nothing', async () => {
     const fixture = createFixtureTransport({});
     const deps = createBrandDeps({
       transport: fixture.transport,
@@ -713,7 +713,7 @@ describe('address and URL errors are thrown', () => {
 });
 
 describe('edge cases', () => {
-  it('E06 a JavaScript-only page uses head signals and no body excerpts', async () => {
+  it('a JavaScript-only page uses head signals and no body excerpts', async () => {
     const { result } = await run(
       acmeRoutes({
         'https://acme.com/': {
@@ -734,7 +734,7 @@ describe('edge cases', () => {
     expect(result.kit.colors.primary.value).toBe('#635BFF');
   });
 
-  it('E29 a parked page caps confidence and is not cached', async () => {
+  it('a parked page caps confidence and is not cached', async () => {
     const { result, store } = await run(
       acmeRoutes({
         'https://acme.com/': {
@@ -751,7 +751,7 @@ describe('edge cases', () => {
     expect(store.files.has(brandKitPath('acme.com'))).toBe(false);
   });
 
-  it('E21 a redirect to another domain caps confidence; E20 to www does not', async () => {
+  it('a redirect to another domain caps confidence; E20 to www does not', async () => {
     const other = await run({
       'https://acme.com/robots.txt': { status: 404 },
       'https://acme.com/': {
@@ -811,7 +811,7 @@ describe('edge cases', () => {
     );
   });
 
-  it('E13 an SVG-only logo gives the wordmark and a warning', async () => {
+  it('an SVG-only logo gives the wordmark and a warning', async () => {
     const { result } = await run(
       acmeRoutes({
         'https://acme.com/': {
@@ -826,7 +826,7 @@ describe('edge cases', () => {
     expect(result.kit.warnings.value).toContain('logo_svg_only');
   });
 
-  it('E15 / F5 no logo candidate tries /apple-touch-icon.png', async () => {
+  it('no logo candidate tries /apple-touch-icon.png', async () => {
     const page = html(
       PAGE.replace('<img src="/logo.png" alt="Acme logo">', 'Acme'),
       HEAD,
@@ -855,7 +855,7 @@ describe('edge cases', () => {
     expect(missing.result.kit.warnings.value).toContain('no_logo');
   });
 
-  it('E17 / E18 / E43 a right-to-left page in a legacy charset', async () => {
+  it('a right-to-left page in a legacy charset', async () => {
     const body = new Uint8Array([
       ...new TextEncoder().encode('<html lang="ar"><head><title>'),
       0xc7,
@@ -880,7 +880,7 @@ describe('edge cases', () => {
     expect(result.kit.voice.formalToCasual.confidence).toBe(0.2);
   });
 
-  it('E35 hidden and instruction text never reaches the kit', async () => {
+  it('hidden and instruction text never reaches the kit', async () => {
     const { result } = await run(
       acmeRoutes({
         'https://acme.com/': {
@@ -900,7 +900,7 @@ describe('edge cases', () => {
     expect(result.kit.warnings.value).toContain('suspicious_text_dropped');
   });
 
-  it('E37 / F4 a deep page with low coverage reads the origin root once', async () => {
+  it('a deep page with low coverage reads the origin root once', async () => {
     const { result, fixture } = await run(
       {
         'https://acme.com/robots.txt': { status: 404 },
@@ -932,7 +932,7 @@ describe('edge cases', () => {
     expect(result.kit.colors.primary.value).toBe('#635BFF');
   });
 
-  it('E38 a high-risk brand is flagged', async () => {
+  it('a high-risk brand is flagged', async () => {
     const { result } = await run(
       {
         'https://paypal.com/robots.txt': { status: 404 },
@@ -947,7 +947,7 @@ describe('edge cases', () => {
     expect(result.kit.warnings.value).toContain('high_risk_brand');
   });
 
-  it('E44 the request budget stops fetching and keeps what exists', async () => {
+  it('the request budget stops fetching and keeps what exists', async () => {
     const links = Array.from(
       { length: 4 },
       (_, i) => `<link rel="stylesheet" href="/s${i}.css">`,

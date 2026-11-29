@@ -329,6 +329,14 @@ export function buildCreateCommand(input: CreateCommandInput): string {
   return parts.join(' ');
 }
 
+const PLACEHOLDER = /\{\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}\}/g;
+
+export function usedVariableKeys(text: string): string[] {
+  return Array.from(
+    new Set(Array.from(text.matchAll(PLACEHOLDER), (match) => match[1])),
+  );
+}
+
 export function brandHostOf(kit: BrandKit): string | null {
   return kit.site.url.value ? hostOf(kit.site.url.value) : null;
 }

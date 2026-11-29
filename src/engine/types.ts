@@ -23,7 +23,8 @@ export type EngineErrorCode =
   | 'bot_wall'
   | 'brand_low_confidence'
   | 'react_email_render_error'
-  | 'session_not_found';
+  | 'session_not_found'
+  | 'session_conflict';
 
 export type EngineErrorDetails = Record<string, string | number | boolean>;
 
@@ -388,6 +389,7 @@ export interface Report {
   };
   repairRounds: number;
   usage: Usage;
+  message?: string;
   blocks?: BlockReport[];
   rules?: RuleResult[];
   rubric?: RubricResult[];
@@ -408,6 +410,20 @@ export interface AstPatch {
   ops: PatchOp[];
 }
 
+export interface SessionLogEntry {
+  turn: number;
+  at: string;
+  request: string;
+  mode: 'patch' | 'rewrite' | 'render';
+  changed: string[];
+}
+
+export interface SessionBrandOverrides {
+  brandColor?: string;
+  logoUrl?: string;
+  font?: string;
+}
+
 export interface Session {
   schemaVersion: 1;
   templateId: string;
@@ -421,17 +437,12 @@ export interface Session {
   plan: Plan;
   ast: EmailAst;
   approvedDomains: string[];
-  log: {
-    turn: number;
-    at: string;
-    request: string;
-    mode: 'patch' | 'rewrite' | 'render';
-    changed: string[];
-  }[];
+  log: SessionLogEntry[];
   outDir?: string;
   name?: string;
   url?: string;
   remoteUpdatedAt?: string;
+  brandOverrides?: SessionBrandOverrides;
 }
 
 export type Leaf<T> = { value: T; confidence: number; source: string };

@@ -9,6 +9,7 @@ import {
   EMAIL_PLAN_SCHEMA,
   EMAIL_PLAN_SCHEMA_NAME,
   fromWire,
+  toWire,
 } from './ast/schema';
 import type { AstContext } from './ast/types';
 import { checkShape, errorCount, validateAst } from './ast/validate';
@@ -16,7 +17,7 @@ import { collectUsedKeys } from './ast/variables';
 import { extractBrandKit } from './brand/extract';
 import { originKey } from './brand/ssrf';
 import { inflight } from './cache/inflight';
-import { brandViewHash, l4Key, preferencesHash } from './cache/keys';
+import { brandViewHash, l4Key } from './cache/keys';
 import {
   readResponse,
   removeResponse,
@@ -27,11 +28,20 @@ import { toBrandDeps } from './deps';
 import { designReport } from './design/rubric';
 import { canonicalJson, sha256Hex } from './hash';
 import { type LintResult, runLint } from './lint/run';
+import {
+  applyDefaults,
+  type PreferencesDefaults,
+  preferencesFor,
+  preferencesKey,
+  readPreferences,
+} from './memory/preferences';
+import { readSession, sessionNotFound, withLogEntry } from './memory/session';
 import type { JsonRequest } from './model/client';
 import { estimateTokens } from './model/client';
 import { estimateCostUsd } from './model/pricing';
 import { TOTAL_DEADLINE_MS } from './model/rate-limiter';
 import { buildPlanUser, normalizePlan, PLAN_SYSTEM } from './prompts/plan';
+import { buildRefineUser } from './prompts/refine';
 import { buildRepairUser, repairIssues } from './prompts/repair';
 import { SYSTEM_CORE, SYSTEM_FULL } from './prompts/system';
 import { PROMPT_VERSION } from './prompts/version';
@@ -43,6 +53,7 @@ import {
   promptUrls,
   siteAllowedUrls,
 } from './prompts/write';
+import { redactSecrets } from './redact';
 import { type RenderResult, renderEmail } from './render/index';
 import {
   AST_SCHEMA_VERSION,
@@ -59,19 +70,26 @@ import {
   type ModelStep,
   type Plan,
   type ReasoningEffort,
+  type RefineInput,
   type Report,
   type ReportLintEntry,
   type Session,
   type StepUsage,
+  type TemplateVariable,
   type Usage,
   type WireAst,
 } from './types';
 
+export {
+  MANY_EMAILS_WARNING_AT,
+  passesLuhn,
+  REDACTED,
+  redactSecrets,
+} from './redact';
+
 export const PROMPT_MAX_CHARS = 4000;
 export const MAX_MODEL_CALLS = 4;
 export const MAX_REPAIR_ROUNDS = 2;
-export const MANY_EMAILS_WARNING_AT = 3;
-export const REDACTED = '[REDACTED]';
 
 export interface StepBudget {
   inputCap: number;
@@ -111,7 +129,17 @@ export const STEP_BUDGETS = {
     temperature: 0,
     timeoutMs: 45_000,
   },
+  refine: {
+    inputCap: 4000,
+    maxCompletionTokens: 1500,
+    temperature: 0,
+    timeoutMs: 30_000,
+  },
 } as const satisfies Record<string, StepBudget>;
+
+export const REFINE_RULE = 'REFINE';
+export const REFINE_MESSAGE_MAX = 300;
+export const REFINE_NO_CHANGE_MESSAGE = 'The model returned no change.';
 
 export const RETRY_LINES = {
   tool_call:
@@ -119,64 +147,6 @@ export const RETRY_LINES = {
   length: 'Be brief. Use at most 9 blocks.',
   parse: 'Return only one JSON object that matches the schema.',
 } as const;
-
-const SECRET_PATTERNS: RegExp[] = [
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$(?![\s\S]))/g,
-  /\bre_[A-Za-z0-9_]{16,}\b/g,
-  /\bcsk-[A-Za-z0-9]{16,}\b/g,
-  /\bsk-[A-Za-z0-9_-]{20,}\b/g,
-  /\bAKIA[0-9A-Z]{16}\b/g,
-  /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g,
-  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
-];
-const CARD_CANDIDATE = /\b\d(?:[ -]?\d){12,18}\b/g;
-const EMAIL_ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-
-export const passesLuhn = (digits: string): boolean => {
-  let sum = 0;
-  let double = false;
-  for (let index = digits.length - 1; index >= 0; index -= 1) {
-    let value = Number(digits[index]);
-    if (double) {
-      value *= 2;
-      if (value > 9) {
-        value -= 9;
-      }
-    }
-    sum += value;
-    double = !double;
-  }
-  return sum % 10 === 0;
-};
-
-export const redactSecrets = (
-  prompt: string,
-): { text: string; warnings: string[] } => {
-  let text = prompt;
-  let redacted = 0;
-  for (const pattern of SECRET_PATTERNS) {
-    text = text.replace(pattern, () => {
-      redacted += 1;
-      return REDACTED;
-    });
-  }
-  text = text.replace(CARD_CANDIDATE, (match) => {
-    const digits = match.replace(/\D/g, '');
-    if (digits.length >= 13 && digits.length <= 19 && passesLuhn(digits)) {
-      redacted += 1;
-      return REDACTED;
-    }
-    return match;
-  });
-  const warnings: string[] = [];
-  if (redacted > 0) {
-    warnings.push('prompt_secret_redacted');
-  }
-  if ((text.match(EMAIL_ADDRESS) ?? []).length > MANY_EMAILS_WARNING_AT) {
-    warnings.push('prompt_recipient_data');
-  }
-  return { text, warnings };
-};
 
 export const checkPrompt = (prompt: string): string => {
   const trimmed = typeof prompt === 'string' ? prompt.trim() : '';
@@ -487,14 +457,14 @@ const astContext = (
   plan: Plan,
   brandKit: BrandKit,
   approvedDomains: string[],
-  input: GenerateInput,
+  flagVariables: TemplateVariable[],
 ): AstContext => ({
   type: plan.type,
   legalClass: plan.legalClass,
   language: plan.language,
   brand: brandKit,
   approvedDomains,
-  flagVariables: input.variables ?? [],
+  flagVariables,
 });
 
 const emitValidate = (
@@ -551,118 +521,21 @@ interface ModelRun {
   rounds: number;
 }
 
-const runModelSteps = async (
+interface RepairContext {
+  ctx: AstContext;
+  plan: Plan;
+  flagVariables: TemplateVariable[];
+  urls: string[];
+}
+
+const repairLoop = async (
   state: RunState,
-  ctxBase: {
-    input: GenerateInput;
-    prompt: string;
-    brandKit: BrandKit;
-    approvedDomains: string[];
-    preferences: string[];
-    reasoningEffort: ReasoningEffort;
-  },
-): Promise<ModelRun> => {
+  start: Evaluation,
+  repair: RepairContext,
+): Promise<{ best: Evaluation; rounds: number }> => {
   const { deps } = state;
-  const { input, prompt, brandKit, approvedDomains } = ctxBase;
-  const flagVariables = input.variables ?? [];
-  const view = brandPromptView(brandKit);
-
-  const planUser = fitRequest(
-    'plan',
-    PLAN_SYSTEM,
-    STEP_BUDGETS.plan.inputCap,
-    prompt,
-    (request) =>
-      buildPlanUser({
-        brandName: view.name,
-        brandLanguage: view.language,
-        fixedType: input.type,
-        declaredVariables: flagVariables,
-        request,
-      }),
-  );
-  const rawPlan = await callModel<Plan>(state, {
-    step: 'plan',
-    system: PLAN_SYSTEM,
-    user: planUser,
-    schemaName: EMAIL_PLAN_SCHEMA_NAME,
-    schema: EMAIL_PLAN_SCHEMA,
-    budget: STEP_BUDGETS.plan,
-    reasoningEffort: 'low',
-    retryInvalid: true,
-    check: isPlanShape,
-  });
-  const plan = normalizePlan(rawPlan, {
-    typeOverride: input.type,
-    brandLanguage: view.language,
-    flagVariables,
-  });
-  emit(deps, {
-    type: 'plan:done',
-    emailType: plan.type,
-    variables: plan.variables.length,
-    cache: 'miss',
-  });
-
-  const urls = allowedUrls(brandKit, prompt);
-  const writeInput = {
-    brand: view,
-    allowedUrls: urls,
-    pageText: pageExcerpts(brandKit),
-    preferences: ctxBase.preferences,
-    type: plan.type,
-    plan,
-    request: prompt,
-  };
-  const writeBudget =
-    ctxBase.reasoningEffort === 'medium'
-      ? STEP_BUDGETS.writeMedium
-      : STEP_BUDGETS.write;
-  let writeUser = buildWriteUser(writeInput);
-  if (!fitsCap(SYSTEM_FULL, writeUser, writeBudget.inputCap)) {
-    writeUser = buildWriteUser({ ...writeInput, includePageText: false });
-  }
-  if (!fitsCap(SYSTEM_FULL, writeUser, writeBudget.inputCap)) {
-    writeUser = fitRequest(
-      'write',
-      SYSTEM_FULL,
-      writeBudget.inputCap,
-      prompt,
-      (request) =>
-        buildWriteUser({
-          ...writeInput,
-          request,
-          includePageText: false,
-          maxPreferences: 0,
-        }),
-    );
-  }
-  const wire = await callModel<WireAst>(state, {
-    step: 'write',
-    system: SYSTEM_FULL,
-    user: writeUser,
-    schemaName: EMAIL_AST_SCHEMA_NAME,
-    schema: EMAIL_AST_SCHEMA,
-    budget: writeBudget,
-    reasoningEffort: ctxBase.reasoningEffort,
-    retryInvalid: true,
-    check: isWireShape,
-  });
-  const ctx = astContext(plan, brandKit, approvedDomains, input);
-  const fromWireFixes: Report['autoFixes'] = [];
-  let best = await evaluate(
-    fromWire(wire, plan, flagVariables, fromWireFixes),
-    ctx,
-  );
-  best = { ...best, fixes: [...fromWireFixes, ...best.fixes] };
-  emit(deps, {
-    type: 'write:done',
-    blocks: best.ast.blocks.length,
-    cache: 'miss',
-  });
-  throwIfAborted(deps);
-  emitValidate(deps, 0, best);
-
+  const { ctx, plan, flagVariables, urls } = repair;
+  let best = start;
   let rounds = 0;
   while (
     repairableErrors(best).length > 0 &&
@@ -750,7 +623,132 @@ const runModelSteps = async (
     throwIfAborted(deps);
     emitValidate(deps, round, best);
   }
-  return { plan, best, rounds };
+  return { best, rounds };
+};
+
+const runModelSteps = async (
+  state: RunState,
+  ctxBase: {
+    input: GenerateInput;
+    prompt: string;
+    brandKit: BrandKit;
+    approvedDomains: string[];
+    preferences: string[];
+    defaults: PreferencesDefaults;
+    reasoningEffort: ReasoningEffort;
+  },
+): Promise<ModelRun> => {
+  const { deps } = state;
+  const { input, prompt, brandKit, approvedDomains } = ctxBase;
+  const flagVariables = input.variables ?? [];
+  const view = brandPromptView(brandKit);
+
+  const planUser = fitRequest(
+    'plan',
+    PLAN_SYSTEM,
+    STEP_BUDGETS.plan.inputCap,
+    prompt,
+    (request) =>
+      buildPlanUser({
+        brandName: view.name,
+        brandLanguage: view.language,
+        fixedType: input.type,
+        declaredVariables: flagVariables,
+        request,
+      }),
+  );
+  const rawPlan = await callModel<Plan>(state, {
+    step: 'plan',
+    system: PLAN_SYSTEM,
+    user: planUser,
+    schemaName: EMAIL_PLAN_SCHEMA_NAME,
+    schema: EMAIL_PLAN_SCHEMA,
+    budget: STEP_BUDGETS.plan,
+    reasoningEffort: 'low',
+    retryInvalid: true,
+    check: isPlanShape,
+  });
+  const plan = applyDefaults(
+    normalizePlan(rawPlan, {
+      typeOverride: input.type,
+      brandLanguage: view.language,
+      flagVariables,
+    }),
+    ctxBase.defaults,
+  );
+  emit(deps, {
+    type: 'plan:done',
+    emailType: plan.type,
+    variables: plan.variables.length,
+    cache: 'miss',
+  });
+
+  const urls = allowedUrls(brandKit, prompt);
+  const writeInput = {
+    brand: view,
+    allowedUrls: urls,
+    pageText: pageExcerpts(brandKit),
+    preferences: ctxBase.preferences,
+    type: plan.type,
+    plan,
+    request: prompt,
+  };
+  const writeBudget =
+    ctxBase.reasoningEffort === 'medium'
+      ? STEP_BUDGETS.writeMedium
+      : STEP_BUDGETS.write;
+  let writeUser = buildWriteUser(writeInput);
+  if (!fitsCap(SYSTEM_FULL, writeUser, writeBudget.inputCap)) {
+    writeUser = buildWriteUser({ ...writeInput, includePageText: false });
+  }
+  if (!fitsCap(SYSTEM_FULL, writeUser, writeBudget.inputCap)) {
+    writeUser = fitRequest(
+      'write',
+      SYSTEM_FULL,
+      writeBudget.inputCap,
+      prompt,
+      (request) =>
+        buildWriteUser({
+          ...writeInput,
+          request,
+          includePageText: false,
+          maxPreferences: 0,
+        }),
+    );
+  }
+  const wire = await callModel<WireAst>(state, {
+    step: 'write',
+    system: SYSTEM_FULL,
+    user: writeUser,
+    schemaName: EMAIL_AST_SCHEMA_NAME,
+    schema: EMAIL_AST_SCHEMA,
+    budget: writeBudget,
+    reasoningEffort: ctxBase.reasoningEffort,
+    retryInvalid: true,
+    check: isWireShape,
+  });
+  const ctx = astContext(plan, brandKit, approvedDomains, flagVariables);
+  const fromWireFixes: Report['autoFixes'] = [];
+  let best = await evaluate(
+    fromWire(wire, plan, flagVariables, fromWireFixes),
+    ctx,
+  );
+  best = { ...best, fixes: [...fromWireFixes, ...best.fixes] };
+  emit(deps, {
+    type: 'write:done',
+    blocks: best.ast.blocks.length,
+    cache: 'miss',
+  });
+  throwIfAborted(deps);
+  emitValidate(deps, 0, best);
+
+  const repaired = await repairLoop(state, best, {
+    ctx,
+    plan,
+    flagVariables,
+    urls,
+  });
+  return { plan, best: repaired.best, rounds: repaired.rounds };
 };
 
 const isEmailType = (value: unknown): value is Plan['type'] =>
@@ -764,6 +762,7 @@ const readCachedResponse = async (
     brandKit: BrandKit;
     approvedDomains: string[];
     brandLanguage: string;
+    defaults: PreferencesDefaults;
   },
 ): Promise<{ plan: Plan; best: Evaluation } | undefined> => {
   try {
@@ -780,15 +779,23 @@ const readCachedResponse = async (
       checkShape(entry.ast, 'stored').length === 0 &&
       entry.ast.type === (raw as Plan).type;
     if (usable) {
-      const plan = normalizePlan(raw as Plan, {
-        typeOverride: ctx.input.type,
-        brandLanguage: ctx.brandLanguage,
-        flagVariables: ctx.input.variables ?? [],
-      });
+      const plan = applyDefaults(
+        normalizePlan(raw as Plan, {
+          typeOverride: ctx.input.type,
+          brandLanguage: ctx.brandLanguage,
+          flagVariables: ctx.input.variables ?? [],
+        }),
+        ctx.defaults,
+      );
       if (plan.type === entry.ast.type) {
         const best = await evaluate(
           entry.ast,
-          astContext(plan, ctx.brandKit, ctx.approvedDomains, ctx.input),
+          astContext(
+            plan,
+            ctx.brandKit,
+            ctx.approvedDomains,
+            ctx.input.variables ?? [],
+          ),
         );
         if (errorCount(best.issues) === 0) {
           return { plan, best };
@@ -804,6 +811,12 @@ const readCachedResponse = async (
   return undefined;
 };
 
+const reportError = (deps: EngineDeps, err: unknown): void => {
+  if (err instanceof EngineError && !deps.signal?.aborted) {
+    emit(deps, { type: 'error', code: err.code, message: err.message });
+  }
+};
+
 export const runGenerate = async (
   input: GenerateInput,
   deps: EngineDeps,
@@ -811,12 +824,85 @@ export const runGenerate = async (
   try {
     return await generate(input, deps);
   } catch (err) {
-    if (err instanceof EngineError && !deps.signal?.aborted) {
-      emit(deps, { type: 'error', code: err.code, message: err.message });
-    }
+    reportError(deps, err);
     throw err;
   }
 };
+
+export const runRefine = async (
+  input: RefineInput,
+  deps: EngineDeps,
+): Promise<GenerateResult> => {
+  try {
+    return await refine(input, deps);
+  } catch (err) {
+    reportError(deps, err);
+    throw err;
+  }
+};
+
+interface FinishInput {
+  deps: EngineDeps;
+  plan: Plan;
+  best: Evaluation;
+  brandKit: BrandKit;
+  approvedDomains: string[];
+  flagVariables: TemplateVariable[];
+  warnings: string[];
+  cache: Report['cache'];
+  rounds: number;
+  usage: Usage;
+  message?: string;
+}
+
+const finishReport = (
+  input: FinishInput,
+): { status: Report['status']; report: Report; render?: RenderResult } => {
+  const { deps, plan, best, brandKit } = input;
+  const status = errorCount(best.issues) === 0 ? 'ok' : 'validation_failed';
+  const render = best.render;
+  if (render) {
+    emit(deps, {
+      type: 'render:done',
+      htmlBytes: new TextEncoder().encode(render.html).length,
+    });
+  }
+  const ctx = astContext(
+    plan,
+    brandKit,
+    input.approvedDomains,
+    input.flagVariables,
+  );
+  const lint = lintEntries(best.lint);
+  const design = designReport(
+    best.ast,
+    ctx,
+    best.fixes,
+    best.issues,
+    lint.map((entry) => ({ id: entry.id, status: entry.status })),
+  );
+  const report: Report = {
+    status,
+    issues: best.issues,
+    autoFixes: best.fixes,
+    warnings: Array.from(new Set(input.warnings)),
+    cache: input.cache,
+    repairRounds: input.rounds,
+    usage: input.usage,
+    ...(input.message ? { message: input.message } : {}),
+    blocks: design.blocks,
+    rules: design.rules,
+    rubric: design.rubric,
+    lint,
+    manualReview: design.manualReview,
+  };
+  return { status, report, ...(render ? { render } : {}) };
+};
+
+const unique = (values: string[]): string[] => Array.from(new Set(values));
+
+const urlHosts = (text: string): string[] =>
+  promptUrls(text).map((url) => new URL(url).hostname);
 
 const generate = async (
   input: GenerateInput,
@@ -855,13 +941,12 @@ const generate = async (
   }
   throwIfAborted(deps);
 
-  const approvedDomains = Array.from(
-    new Set([
-      ...(input.approvedDomains ?? []),
-      ...promptUrls(prompt).map((url) => new URL(url).hostname),
-    ]),
-  );
-  const preferences: string[] = [];
+  const approvedDomains = unique([
+    ...(input.approvedDomains ?? []),
+    ...urlHosts(prompt),
+  ]);
+  const prefs = await readPreferences(deps.store);
+  const preferences = preferencesFor(prefs, originKeyOf(brandKit));
   const view = brandPromptView(brandKit);
   const viewHash = brandViewHash(
     view,
@@ -877,7 +962,7 @@ const generate = async (
     typeOverride: input.type,
     reasoningEffort,
     variables: input.variables ?? [],
-    preferencesHash: preferencesHash(preferences),
+    preferencesHash: preferencesKey(preferences, prefs.defaults),
   });
 
   const state: RunState = { deps, steps: [], deadline: undefined };
@@ -907,6 +992,7 @@ const generate = async (
       brandKit,
       approvedDomains,
       brandLanguage: view.language,
+      defaults: prefs.defaults,
     });
     throwIfAborted(deps);
     if (cached) {
@@ -938,6 +1024,7 @@ const generate = async (
             brandKit,
             approvedDomains,
             preferences,
+            defaults: prefs.defaults,
             reasoningEffort,
           },
         ),
@@ -956,37 +1043,18 @@ const generate = async (
   throwIfAborted(deps);
 
   const usage = buildUsage(deps.model.id, state.steps);
-  const status = errorCount(best.issues) === 0 ? 'ok' : 'validation_failed';
-  const render = best.render;
-  if (render) {
-    emit(deps, {
-      type: 'render:done',
-      htmlBytes: new TextEncoder().encode(render.html).length,
-    });
-  }
-  const ctx = astContext(plan, brandKit, approvedDomains, input);
-  const lint = lintEntries(best.lint);
-  const design = designReport(
-    best.ast,
-    ctx,
-    best.fixes,
-    best.issues,
-    lint.map((entry) => ({ id: entry.id, status: entry.status })),
-  );
-  const report: Report = {
-    status,
-    issues: best.issues,
-    autoFixes: best.fixes,
+  const { status, report, render } = finishReport({
+    deps,
+    plan,
+    best,
+    brandKit,
+    approvedDomains,
+    flagVariables: input.variables ?? [],
     warnings,
     cache: { brandKit: brandCache, response: responseCache },
-    repairRounds: rounds,
+    rounds,
     usage,
-    blocks: design.blocks,
-    rules: design.rules,
-    rubric: design.rubric,
-    lint,
-    manualReview: design.manualReview,
-  };
+  });
 
   const now = deps.clock.now();
   if (
@@ -1038,5 +1106,343 @@ const generate = async (
     report,
     usage,
     session,
+  };
+};
+
+const BRAND_GROUPS = [
+  'site',
+  'colors',
+  'typography',
+  'shape',
+  'logo',
+  'voice',
+  'legal',
+  'social',
+  'warnings',
+] as const;
+
+export const isFullBrandKit = (value: Partial<BrandKit>): value is BrandKit =>
+  BRAND_GROUPS.every(
+    (group) => value[group] !== null && typeof value[group] === 'object',
+  );
+
+export const mergeBrandKit = (
+  base: BrandKit,
+  partial: Partial<BrandKit>,
+): BrandKit => {
+  const merged = { ...base } as Record<string, unknown>;
+  for (const group of BRAND_GROUPS) {
+    const value = partial[group];
+    if (value !== null && typeof value === 'object') {
+      merged[group] = { ...(base[group] as object), ...value };
+    }
+  }
+  return merged as BrandKit;
+};
+
+const refineBrandKit = async (
+  session: Session,
+  input: RefineInput,
+  deps: EngineDeps,
+  warnings: string[],
+): Promise<{ brandKit: BrandKit; cache: Report['cache']['brandKit'] }> => {
+  if (input.brandKit && isFullBrandKit(input.brandKit)) {
+    return {
+      brandKit: input.brandKit,
+      cache: input.brandKit.site.url.value ? 'hit' : 'none',
+    };
+  }
+  const overrides = session.brandOverrides ?? {};
+  const brandDeps = toBrandDeps(deps);
+  let kit: BrandKit;
+  let cache: Report['cache']['brandKit'] = 'none';
+  try {
+    const result = await extractBrandKit(
+      {
+        ...(session.url ? { url: session.url } : {}),
+        overrides,
+        noCache: false,
+        refreshBrand: input.refreshBrand ?? false,
+      },
+      brandDeps,
+    );
+    kit = result.kit;
+    if (session.url) {
+      cache = result.fromCache ? 'hit' : 'miss';
+    }
+    if (result.blocked) {
+      warnings.push('source_blocked');
+    }
+  } catch (err) {
+    if (deps.signal?.aborted || !(err instanceof EngineError)) {
+      throw err;
+    }
+    const neutral = await extractBrandKit(
+      { overrides, noCache: false, refreshBrand: false },
+      brandDeps,
+    );
+    kit = neutral.kit;
+    warnings.push('source_blocked');
+  }
+  return {
+    brandKit: input.brandKit ? mergeBrandKit(kit, input.brandKit) : kit,
+    cache,
+  };
+};
+
+const astUrls = (ast: EmailAst): string[] => {
+  const urls: string[] = [];
+  for (const block of toWire(ast).blocks) {
+    for (const href of [block.href, ...block.items.map((item) => item.href)]) {
+      if (href.startsWith('https://')) {
+        urls.push(href);
+      }
+    }
+  }
+  return urls;
+};
+
+export const changedPaths = (before: EmailAst, after: EmailAst): string[] => {
+  const paths: string[] = [];
+  if (before.subject !== after.subject) {
+    paths.push('/subject');
+  }
+  if (before.preheader !== after.preheader) {
+    paths.push('/preheader');
+  }
+  const length = Math.max(before.blocks.length, after.blocks.length);
+  for (let index = 0; index < length; index += 1) {
+    const a = before.blocks[index];
+    const b = after.blocks[index];
+    if (!a || !b || canonicalJson(a) !== canonicalJson(b)) {
+      paths.push(`/blocks/${index}`);
+    }
+  }
+  return paths;
+};
+
+const isPrintable = (char: string): boolean => {
+  const code = char.charCodeAt(0);
+  return code > 0x1f && code !== 0x7f && !(code >= 0x80 && code <= 0x9f);
+};
+
+export const cleanModelMessage = (message: string): string =>
+  Array.from(message.normalize('NFC'))
+    .filter(isPrintable)
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, REFINE_MESSAGE_MAX);
+
+const refine = async (
+  input: RefineInput,
+  deps: EngineDeps,
+): Promise<GenerateResult> => {
+  throwIfAborted(deps);
+  const session = await readSession(
+    deps.store,
+    input.templateId,
+    deps.clock.now(),
+  );
+  if (!session) {
+    throw sessionNotFound(input.templateId);
+  }
+  const warnings: string[] = [];
+  let request: string | undefined;
+  if (input.request !== undefined) {
+    const redaction = redactSecrets(checkPrompt(input.request));
+    request = redaction.text;
+    warnings.push(...redaction.warnings);
+  }
+  const brand = await refineBrandKit(session, input, deps, warnings);
+  const { brandKit } = brand;
+  throwIfAborted(deps);
+
+  const plan = session.plan;
+  const flagVariables: TemplateVariable[] = [];
+  const approvedDomains = unique([
+    ...session.approvedDomains,
+    ...(input.approvedDomains ?? []),
+    ...(request ? urlHosts(request) : []),
+  ]);
+  const ctx = astContext(plan, brandKit, approvedDomains, flagVariables);
+  const state: RunState = { deps, steps: [], deadline: undefined };
+  let best: Evaluation;
+  let rounds = 0;
+  let mode: Session['log'][number]['mode'] = 'render';
+  let changed: string[] = [];
+  let message: string | undefined;
+
+  if (request === undefined) {
+    best = await evaluate(session.ast, ctx);
+    emitValidate(deps, 0, best);
+  } else {
+    const change = request;
+    const prefs = await readPreferences(deps.store);
+    const preferences = preferencesFor(
+      prefs,
+      originKeyOf(brandKit) ?? session.originKey,
+    );
+    const urls = unique([
+      ...allowedUrls(brandKit, change),
+      ...astUrls(session.ast),
+    ]);
+    const variables = collectUsedKeys(session.ast);
+    const history = session.log
+      .filter((entry) => entry.request !== '')
+      .map((entry) => `turn ${entry.turn}: ${entry.request}`);
+    const refineUser = fitRequest(
+      'refine',
+      SYSTEM_CORE,
+      STEP_BUDGETS.refine.inputCap,
+      change,
+      (text) =>
+        buildRefineUser({
+          brand: brandPromptView(brandKit),
+          allowedUrls: urls,
+          preferences,
+          ast: session.ast,
+          variables,
+          history,
+          request: text,
+        }),
+    );
+    const patch = await callModel<AstPatch>(state, {
+      step: 'refine',
+      system: SYSTEM_CORE,
+      user: refineUser,
+      schemaName: AST_PATCH_SCHEMA_NAME,
+      schema: AST_PATCH_SCHEMA,
+      budget: STEP_BUDGETS.refine,
+      reasoningEffort: input.reasoningEffort ?? 'low',
+      retryInvalid: true,
+      check: isPatchShape,
+    });
+    const patched =
+      patch.ops.length > 0 ? applyPatch(session.ast, patch) : null;
+    if (!patched) {
+      message = cleanModelMessage(patch.message) || REFINE_NO_CHANGE_MESSAGE;
+      warnings.push('refine_no_change');
+      mode = 'patch';
+      best = await evaluate(session.ast, ctx);
+    } else if (patched.ok) {
+      mode = 'patch';
+      changed = patched.changed;
+      best = await evaluate(patched.ast, ctx);
+    } else {
+      mode = 'rewrite';
+      const rewriteUser = fitRequest(
+        'refine',
+        SYSTEM_CORE,
+        STEP_BUDGETS.repairRewrite.inputCap,
+        change,
+        (text) =>
+          buildRepairUser({
+            ast: session.ast,
+            issues: [
+              {
+                path: '',
+                rule: REFINE_RULE,
+                message: text,
+                severity: 'error',
+              },
+            ],
+            allowedUrls: urls,
+            variables,
+            round: 2,
+          }),
+      );
+      const wire = await callModel<WireAst>(state, {
+        step: 'refine',
+        system: SYSTEM_CORE,
+        user: rewriteUser,
+        schemaName: EMAIL_AST_SCHEMA_NAME,
+        schema: EMAIL_AST_SCHEMA,
+        budget: STEP_BUDGETS.repairRewrite,
+        reasoningEffort: 'low',
+        retryInvalid: false,
+        check: isWireShape,
+      });
+      best = await evaluate(fromWire(wire, plan, flagVariables), ctx);
+    }
+    throwIfAborted(deps);
+    emitValidate(deps, 0, best);
+    const candidateErrors = best.issues.filter(
+      (entry) => entry.severity === 'error',
+    );
+    const repaired = await repairLoop(state, best, {
+      ctx,
+      plan,
+      flagVariables,
+      urls,
+    });
+    best = repaired.best;
+    rounds = repaired.rounds;
+    if (mode === 'rewrite' || rounds > 0) {
+      changed = changedPaths(session.ast, best.ast);
+    }
+    if (
+      !warnings.includes('refine_no_change') &&
+      changedPaths(session.ast, best.ast).length === 0
+    ) {
+      changed = [];
+      const first = candidateErrors[0];
+      if (first) {
+        warnings.push('refine_rejected');
+        message = cleanModelMessage(
+          `It did not pass the checks (${first.rule}: ${first.message}).`,
+        );
+      } else {
+        warnings.push('refine_no_change');
+        message = cleanModelMessage(patch.message) || REFINE_NO_CHANGE_MESSAGE;
+      }
+    }
+  }
+  throwIfAborted(deps);
+
+  const usage = buildUsage(deps.model.id, state.steps);
+  const { status, report, render } = finishReport({
+    deps,
+    plan,
+    best,
+    brandKit,
+    approvedDomains,
+    flagVariables,
+    warnings,
+    cache: { brandKit: brand.cache, response: 'skipped' },
+    rounds,
+    usage,
+    ...(message ? { message } : {}),
+  });
+
+  const view = brandPromptView(brandKit);
+  const next = withLogEntry(
+    {
+      ...session,
+      originKey: originKeyOf(brandKit) ?? session.originKey,
+      brandKitHash: brandViewHash(
+        view,
+        siteAllowedUrls(brandKit),
+        pageExcerpts(brandKit),
+      ),
+      ast: best.ast,
+      approvedDomains,
+    },
+    { request: request ?? '', mode, changed },
+    new Date(deps.clock.now()).toISOString(),
+  );
+
+  emit(deps, { type: 'done', status, usage });
+  return {
+    status,
+    ast: best.ast,
+    plan,
+    brandKit,
+    html: render?.html ?? '',
+    text: render?.text ?? '',
+    tsx: render?.tsx ?? '',
+    report,
+    usage,
+    session: next,
   };
 };

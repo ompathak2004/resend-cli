@@ -955,6 +955,98 @@ resend inboxes agent update <inbox-id> --actions draft_reply add_labels archive
 
 ---
 
+### `resend templates generate`
+
+Generate an email template from a prompt with AI and create it in Resend as a draft. The command never publishes and never sends. Publish the draft with `resend templates publish <id>`.
+
+```bash
+resend templates generate "Password reset email with a link that expires in 30 minutes" --url https://acme.com
+```
+
+The command reads the brand (colours, font, logo, voice) from the public home page of `--url`. The model ([Cerebras](https://cloud.cerebras.ai) `gpt-oss-120b`) writes the email as structured data. Code checks it against design rules and mail-client rules and renders it with React Email.
+
+#### Keys
+
+| Variable           | Required                    | Description                                                                                         |
+| ------------------ | --------------------------- | --------------------------------------------------------------------------------------------------- |
+| `CEREBRAS_API_KEY` | Yes                         | Your own Cerebras API key. Model use is billed to your Cerebras account. The CLI never stores it. |
+| `RESEND_API_KEY`   | Unless `--no-create` is set | Resend API key (or a stored profile) to create the draft                                            |
+
+Without `CEREBRAS_API_KEY`, the command exits with `missing_ai_key` before it reads a website.
+
+#### Options
+
+| Flag                          | Description                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| `[prompt]`                    | What the email is for, up to 4000 characters. `-` reads stdin. Required in non-interactive mode. |
+| `--url <url>`                 | Website to read the brand from. `acme.com` becomes `https://acme.com/`.                          |
+| `--type <type>`               | Email type, such as `password_reset`, `welcome`, `receipt`, or `newsletter` (19 types)           |
+| `--name <name>`               | Template name (default: from the subject)                                                        |
+| `--out <dir>`                 | Folder for the files (default: `./emails/<slug>/`)                                               |
+| `--no-create`                 | Write the files only. No Resend template, no Resend key needed.                                  |
+| `--open`                      | Open the created template in the dashboard                                                       |
+| `--refine <template-id>`      | Change a template that this command created on this machine                                      |
+| `--brand-color <hex>`         | Primary brand colour, such as `0A5FFF`                                                           |
+| `--logo-url <url>`            | Logo image URL (`https` only)                                                                    |
+| `--font <name>`               | Font from the allowlist, such as `Inter`                                                         |
+| `--var <var...>`              | Template variable: `KEY:type` or `KEY:type:fallback`                                             |
+| `--no-cache`                  | Skip cached brand kits and cached model results                                                  |
+| `--refresh-brand`             | Read the website again. Needs `--url` or `--refine`.                                             |
+| `--reasoning-effort <level>`  | `low` (default) or `medium`                                                                      |
+| `--yes`                       | Skip confirmations. Continue with a neutral theme if the brand cannot be read.                   |
+
+#### Files
+
+Each run writes six files to `--out` (default `./emails/<slug>/`). If that folder exists and is not empty, the CLI uses `<slug>-2`, `<slug>-3`, and so on.
+
+| File             | Content                                              |
+| ---------------- | ---------------------------------------------------- |
+| `template.tsx`   | React Email source that you own                      |
+| `template.html`  | The HTML sent to Resend                              |
+| `template.txt`   | The plain-text version sent to Resend                |
+| `ast.json`       | The email as structured data                         |
+| `brand-kit.json` | The brand values that were used                      |
+| `report.json`    | Checks, the reason for each block, tokens, and cost  |
+
+The files are written before the Resend call, so a failed call loses no work.
+
+#### Refine
+
+`--refine <template-id>` changes one template. The model returns a small patch, so blocks that you did not name stay the same. `--brand-color`, `--logo-url`, and `--font` without a prompt render the email again with no model call. The command updates the template in Resend and never publishes it. It copies an existing `template.tsx` to `template.prev.tsx` first. If the change cannot be made, the email stays the same and the output has the warning `refine_no_change` (the model made no change) or `refine_rejected` (the change did not pass the checks), with the reason.
+
+Refine needs the local session that `templates generate` saved when it created the template. A run with `--no-create` saves no session. If the template was changed in the dashboard since the last run, pass `--yes` to replace those changes.
+
+#### Examples
+
+```bash
+resend templates generate "Welcome email for new users" --url acme.com --open
+
+resend templates generate "Monthly product update" --brand-color 0A5FFF --font Inter --no-create --out ./emails/update
+
+resend templates generate "Make the button text shorter" --refine 49a3999c-0ce1-4ea6-ab68-afcd6dc2e794
+```
+
+#### Output
+
+```json
+{
+  "object": "template",
+  "id": "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794",
+  "created": true,
+  "status": "draft",
+  "name": "Reset your Acme password",
+  "type": "password_reset",
+  "out_dir": "/home/dev/app/emails/reset-your-acme-password",
+  "files": { "tsx": "...", "html": "...", "text": "...", "ast": "...", "brand_kit": "...", "report": "..." },
+  "usage": { "model": "gpt-oss-120b", "model_calls": 2, "input_tokens": 3900, "output_tokens": 1450 },
+  "cost_estimate": { "currency": "USD", "amount": 0.0025, "basis": "list price, estimate" }
+}
+```
+
+With `--no-create`, `id`, `status`, and `url` are `null` and `created` is `false`. See `resend templates generate --help` for all keys and error codes.
+
+---
+
 ## Global options
 
 These flags work on every command and are passed before the subcommand:

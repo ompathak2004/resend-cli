@@ -13,7 +13,7 @@ import {
 import { makeBrand } from '../render/brand';
 import { copyOf } from './helpers';
 
-describe('variable rules (4.4.5)', () => {
+describe('variable rules', () => {
   it('accepts lower and upper case keys up to 50 characters', () => {
     expect(isValidKey('order_id')).toBe(true);
     expect(isValidKey('ORDER_ID')).toBe(true);

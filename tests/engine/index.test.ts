@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   addCorrection,
   canonicalJson,
+  createMemoryStore,
   EMAIL_TYPES,
   EngineError,
   type EngineEvent,
   extractBrandKit,
   generateTemplate,
-  NotImplementedError,
   refineTemplate,
   type Store,
   saveSession,
@@ -45,14 +45,28 @@ describe('engine public API', () => {
     expect(new EngineError('missing_ai_key', 'm').retryable).toBe(false);
   });
 
-  it.each([
-    ['refineTemplate', () => refineTemplate({ templateId: 'x' }, {} as never)],
-    ['saveSession', () => saveSession('x', {} as never, {} as never)],
-    ['addCorrection', () => addCorrection('x', 'global', {} as never)],
-  ])('%s rejects with a typed not-implemented error', async (name, call) => {
-    const err = await call().catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(NotImplementedError);
-    expect(err).toMatchObject({ code: 'not_implemented', feature: name });
+  it('refineTemplate rejects with session_not_found for an unknown template', async () => {
+    const err = await refineTemplate({ templateId: 'missing' }, {
+      store: createMemoryStore(),
+      clock: createFakeClock(),
+    } as never).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(EngineError);
+    expect(err).toMatchObject({ code: 'session_not_found' });
+  });
+
+  it('saveSession and addCorrection write through the store', async () => {
+    const memory = createMemoryStore();
+    const deps = { store: memory, clock: createFakeClock() };
+    await addCorrection('Never use a hero image.', 'global', deps);
+    expect(
+      JSON.parse(memory.files.get('preferences.json') ?? ''),
+    ).toMatchObject({
+      corrections: [{ id: 'c1', text: 'Never use a hero image.' }],
+    });
+    const err = await saveSession('bad id!', {} as never, deps).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toMatchObject({ code: 'session_not_found' });
   });
 
   it('generateTemplate runs the pipeline and checks the prompt first', async () => {

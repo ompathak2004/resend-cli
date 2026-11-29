@@ -13,7 +13,7 @@ metadata:
   author: resend
   # Skill version is independent from the CLI/package.json version —
   # bump it on skill content changes, not CLI releases.
-  version: "2.26.0"
+  version: "2.27.0"
   homepage: https://resend.com/docs/cli-agents
   source: https://github.com/resend/resend-cli
   openclaw:
@@ -30,6 +30,9 @@ metadata:
       - name: RESEND_PROFILE
         required: false
         description: Named auth profile for multi-account setups
+      - name: CEREBRAS_API_KEY
+        required: false
+        description: Cerebras API key, needed only by `templates generate` (AI template generation, billed to the Cerebras account)
     install:
       - kind: node
         package: resend-cli
@@ -44,6 +47,9 @@ inputs:
     required: true
   - name: RESEND_PROFILE
     description: Named auth profile for multi-account setups. Selects which stored API key to use (see `resend auth`).
+    required: false
+  - name: CEREBRAS_API_KEY
+    description: Cerebras API key for `resend templates generate` only. Get one at https://cloud.cerebras.ai
     required: false
 references:
   - references/emails.md
@@ -146,7 +152,7 @@ Auth resolves: `RESEND_API_KEY` env > config file (`resend login --key` or `rese
 | `contacts` | create, update, delete, segments, topics, imports |
 | `contact-properties` | create, update, delete, list |
 | `segments` | create, get, list, update, delete, contacts |
-| `templates` | create, publish, duplicate, delete, list |
+| `templates` | create, generate, publish, duplicate, delete, list |
 | `topics` | create, update, delete, list |
 | `webhooks` | create, update, rotate-signing-secret, listen, delete, list, events (list, get, attempts, replay) |
 | `auth` | login, logout, switch, rename, remove |
@@ -171,6 +177,7 @@ Read the matching reference file for detailed flags and output shapes.
 | 9 | **CSV import fails with `create_error` ("missing required email column")** | `contacts imports create` matches columns case-sensitively by lowercase names (`email`, `first_name`, `last_name`) — use `--column-map` for headers like `Email`/`First Name` |
 | 10 | **URL attachment "succeeds" but the email never arrives** | The API fetches `--attachment "https://..."` URLs after returning the email ID — an unreachable URL fails the email asynchronously. Verify with `emails get <id>` (`last_event: "failed"`), and always pass `;filename=` and `;type=` since neither is derived from the URL (defaults: `attachment-0`, `application/octet-stream`) |
 | 11 | **An inbox ID after `--to` becomes a recipient** | A variadic flag such as `--to`, `--cc` or `--labels` takes every value up to the next flag. Put the positional IDs of the `inboxes` commands first: `inboxes drafts create <inbox-id> --to a@example.com` |
+| 12 | **Expecting `templates generate` to publish or send** | It only creates a **draft** (or files only with `--no-create`). Run `templates publish <id>` to publish; send with `emails send --template <id>`. It needs `CEREBRAS_API_KEY`, and in non-interactive mode it fails with `brand_low_confidence` (or a fetch code) unless you pass `--brand-color` or `--yes` |
 
 ## Common Patterns
 

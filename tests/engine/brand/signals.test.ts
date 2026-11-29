@@ -48,13 +48,13 @@ describe('scanHtml', () => {
     expect(tokens[1]).toMatchObject({ text: 'if (a < b) { x = "</div>" }' });
   });
 
-  it('T-S20 stops after the tag limit', () => {
+  it('stops after the tag limit', () => {
     const result = scanHtml('<b></b>'.repeat(10), 5);
     expect(result.truncated).toBe(true);
     expect(result.tokens.length).toBe(5);
   });
 
-  it('T-S15 tolerates unclosed tags and bad nesting', () => {
+  it('tolerates unclosed tags and bad nesting', () => {
     const signals = signalsOf(
       '<header><nav><a href="/"><img src="/logo.png" alt="Acme"></header><footer><p>© 2026 Acme Inc.</p><div><p>Made with care in Berlin</div></footer>',
     );
@@ -66,7 +66,7 @@ describe('scanHtml', () => {
 });
 
 describe('extractSignals', () => {
-  it('T-S01 JSON-LD organisation in @graph', () => {
+  it('JSON-LD organisation in @graph', () => {
     const signals = signalsOf(
       '',
       `<script type="application/ld+json">{"@graph":[{"@type":"WebSite","name":"Acme site"},{"@type":["Organization"],"name":"Acme","legalName":"Acme Inc.","logo":{"@type":"ImageObject","url":"https://acme.com/l.png"},"sameAs":["https://x.com/acme"],"address":{"streetAddress":"1 Main St","addressLocality":"Springfield","addressCountry":"US"}}]}</script><script type="application/ld+json">{bad json</script>`,
@@ -84,7 +84,7 @@ describe('extractSignals', () => {
     ]);
   });
 
-  it('T-S02 to T-S06 head signals', () => {
+  it('reads the head signals', () => {
     const signals = signalsOf(
       '',
       [
@@ -119,7 +119,7 @@ describe('extractSignals', () => {
     expect(signals.lang).toBe('en');
   });
 
-  it('T-S13 header logo, srcset, and the home link', () => {
+  it('header logo, srcset, and the home link', () => {
     const signals = signalsOf(
       '<header><a href="/" class="brand"><img src="/a.png" srcset="/a.png 1x, /a@2x.png 2x" width="120" height="30"></a></header><main><img src="/hero.png"></main>',
     );
@@ -132,7 +132,7 @@ describe('extractSignals', () => {
     });
   });
 
-  it('T-S14 footer address, copyright, and social links', () => {
+  it('footer address, copyright, and social links', () => {
     const signals = signalsOf(
       '<footer><address>1 Main St, Springfield</address><p>&copy; 2026 Acme Inc.</p><a href="https://x.com/acme">X</a><a href="https://linkedin.com/company/acme">In</a></footer>',
     );
@@ -173,7 +173,7 @@ describe('extractSignals', () => {
     expect(signalsOf('<div id="root"><p>x</p></div>').emptyAppRoot).toBe(false);
   });
 
-  it('T-S08 reads utility classes on button-like tags', () => {
+  it('reads utility classes on button-like tags', () => {
     const signals = signalsOf(
       '<a class="bg-[#FF5A1F] text-[#fff] px-4 cta" href="/go">Go</a><div class="bg-[#00FF00]"></div>',
     );
@@ -212,11 +212,11 @@ describe('scanCss', () => {
     ]);
   });
 
-  it('T-S20 stops after the rule limit', () => {
+  it('stops after the rule limit', () => {
     expect(scanCss('.a{} '.repeat(50), 10)).toMatchObject({ truncated: true });
   });
 
-  it('T-S16 resolves var() chains, cycles, and fallbacks', () => {
+  it('resolves var() chains, cycles, and fallbacks', () => {
     const vars = buildVarMap(
       scanCss(
         ':root{--accent:var(--blue);--blue:#5E6AD2;--a:var(--b);--b:var(--a);--depth:var(--x, var(--blue))}',
@@ -258,11 +258,11 @@ describe('style collection', () => {
     ['--wp--preset--color--pale-pink', false],
     ['--brand-hover', false],
     ['--text-muted', false],
-  ])('T-S17 %s is a brand variable: %s', (name, expected) => {
+  ])('%s is a brand variable: %s', (name, expected) => {
     expect(isBrandVarName(name)).toBe(expected);
   });
 
-  it('T-S07 reads shadcn bare HSL triples', () => {
+  it('reads shadcn bare HSL triples', () => {
     const style = styleOf(
       ':root{--primary:221.2 83.2% 53.3%;--background:0 0% 100%;--foreground:222.2 84% 4.9%;--radius:0.5rem}',
     );
@@ -276,7 +276,7 @@ describe('style collection', () => {
     expect(style.radiusVar?.value).toBe(8);
   });
 
-  it('T-S09 / T-S18 bridges hashed button classes to CSS rules', () => {
+  it('bridges hashed button classes to CSS rules', () => {
     const style = styleOf(
       '.Button_root__x8k2p{background-color:#0F766E;border-radius:calc(0.5rem - 2px);font-weight:600;text-transform:uppercase}.Button_root__x8k2p:hover{background:#000}',
       '<button class="Button_root__x8k2p">Go</button>',
@@ -293,7 +293,7 @@ describe('style collection', () => {
     ]);
   });
 
-  it('T-S10 and T-S11 link, body, and header rules', () => {
+  it('reads link, body, and header rules', () => {
     const style = styleOf(
       'a{color:#635BFF}a:hover{color:#000}body{background:#FFF;color:#0A2540;font-family:Inter,sans-serif}header{background-color:#0A2540}h1{font-family:"Fraunces",serif}',
     );
@@ -343,7 +343,7 @@ describe('style collection', () => {
 });
 
 describe('fonts', () => {
-  it('T-S19 cleans next/font names', () => {
+  it('cleans next/font names', () => {
     expect(cleanFontName('__Inter_d65c78')).toBe('Inter');
     expect(cleanFontName("'__Inter_Fallback_d65c78'")).toBe('Inter');
     expect(cleanFontName('__Plus_Jakarta_Sans_a1b2c3')).toBe(
@@ -357,7 +357,7 @@ describe('fonts', () => {
     expect(cleanFontName('Bad<Name>')).toBeNull();
   });
 
-  it('T-S12 picks allowlisted families and fallback stacks', () => {
+  it('picks allowlisted families and fallback stacks', () => {
     const result = pickFonts(
       {
         googleFamilies: ['Fraunces', 'Inter'],
@@ -380,7 +380,7 @@ describe('fonts', () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it('E16 a custom font gives null, a warning, and the class of the stack', () => {
+  it('a custom font gives null, a warning, and the class of the stack', () => {
     const result = pickFonts(
       {
         googleFamilies: [],

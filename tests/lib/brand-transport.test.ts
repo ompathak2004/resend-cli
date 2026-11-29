@@ -51,7 +51,7 @@ type Seen = {
   remote?: string;
 };
 
-describe('createNodeTransport (T-F09)', () => {
+describe('createNodeTransport', () => {
   let server: Server;
   let port = 0;
   const seen: Seen = {};

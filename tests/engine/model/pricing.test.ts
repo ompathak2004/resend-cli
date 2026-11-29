@@ -13,7 +13,7 @@ describe('pricing', () => {
     expect(CACHED_INPUT_USD_PER_MTOK).toBe(INPUT_USD_PER_MTOK);
   });
 
-  it('matches the lean typical run of the blueprint', () => {
+  it('matches the cost of a lean typical run', () => {
     const usd = estimateCostUsd([
       { inputTokens: 1_100, cachedInputTokens: 0, outputTokens: 250 },
       { inputTokens: 4_500, cachedInputTokens: 0, outputTokens: 1_500 },

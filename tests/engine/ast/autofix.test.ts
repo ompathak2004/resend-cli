@@ -10,7 +10,7 @@ import { block, contextFor, copyOf } from './helpers';
 const rules = (ast: EmailAst, type: EmailType = ast.type) =>
   autofix(ast, contextFor(type)).fixes.map((fix) => fix.rule);
 
-describe('autofix (4.7.2)', () => {
+describe('autofix', () => {
   it('changes nothing on the hand-written fixtures', () => {
     for (const [type, ast] of Object.entries(FIXTURE_ASTS)) {
       const result = autofix(ast, contextFor(type as EmailType));

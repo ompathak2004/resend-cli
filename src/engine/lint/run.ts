@@ -281,7 +281,7 @@ export const runLint = (
       {
         id: 'IMG',
         severity: 'error',
-        title: 'Images-off test (5.8)',
+        title: 'Images-off test',
         fix: 'guard',
       },
       imageIssues,
@@ -360,7 +360,7 @@ export const runLint = (
       {
         id: 'CSS',
         severity: 'error',
-        title: 'Style-removed test (5.9)',
+        title: 'Style-removed test',
         fix: 'guard',
       },
       strippedIssues,

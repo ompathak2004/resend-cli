@@ -356,7 +356,7 @@ const CASES: Case[] = [
   ],
 ];
 
-describe('lint L01 to L57 (5.13)', () => {
+describe('lint L01 to L57', () => {
   it('has every rule id from L01 to L57', () => {
     expect(LINT_RULE_IDS).toEqual(
       Array.from(
@@ -429,7 +429,7 @@ describe('lint L01 to L57 (5.13)', () => {
   });
 });
 
-describe('structural tests (5.8, 5.9, R45)', () => {
+describe('structural tests (R45)', () => {
   it('SCAN stops on unbalanced HTML', () => {
     const results = lint(inBody('<div><p>x</div>'));
     expect(results).toHaveLength(1);

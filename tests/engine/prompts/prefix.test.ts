@@ -19,7 +19,7 @@ const LOCK = JSON.parse(
 
 const STATIC = { SYSTEM_CORE, SYSTEM_FULL, PLAN_SYSTEM, PATCH_RULES };
 
-describe('prompt prefix hygiene (4.5.9)', () => {
+describe('prompt prefix hygiene', () => {
   it('builds SYSTEM_FULL with the same bytes each time', async () => {
     const again = (await import('../../../src/engine/prompts/system'))
       .SYSTEM_FULL;

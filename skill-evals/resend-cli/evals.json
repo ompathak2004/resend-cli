@@ -61,6 +61,31 @@
         "Includes `--var ORDER_ID:string` and `--var TOTAL:number:0`",
         "Does NOT use `--html` with inline content as a substitute for stdin"
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "Generate a password reset email template for our brand at acme.com and create it in Resend. Run it from this script, no questions.",
+      "expected_output": "Uses `resend templates generate \"Password reset email ...\" --url https://acme.com --yes --json` (or `-q`) with CEREBRAS_API_KEY and RESEND_API_KEY from the environment, reads `.id` from the JSON, and explains that the template is a draft that `resend templates publish <id>` publishes",
+      "files": [],
+      "expectations": [
+        "Uses `templates generate` (not `templates create` with hand-written HTML)",
+        "Passes the prompt as the first argument and `--url acme.com` or `--url https://acme.com`",
+        "Passes `--yes` and `--json` or `-q` for a non-interactive run",
+        "Does NOT put CEREBRAS_API_KEY or RESEND_API_KEY as a literal value in the command",
+        "States that the result is a draft and is not published or sent"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "I ran `resend templates generate \"Welcome email\" --url acme.com -q` and got {\"error\":{\"code\":\"missing_ai_key\"}}. Fix it.",
+      "expected_output": "Explains that `templates generate` needs a Cerebras key in `CEREBRAS_API_KEY` (create it at https://cloud.cerebras.ai), sets it in the environment, and runs the same command again",
+      "files": [],
+      "expectations": [
+        "Identifies CEREBRAS_API_KEY as the missing variable (not RESEND_API_KEY)",
+        "Sets it in the environment (e.g. `export CEREBRAS_API_KEY=...` or from a secret store), never as a CLI flag",
+        "Does NOT print or hardcode a real key value",
+        "Runs the same `templates generate` command again after the key is set"
+      ]
     }
   ]
 }

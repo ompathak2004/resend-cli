@@ -39,7 +39,7 @@ const KEY_INPUT: L4KeyInput = {
 const viewHash = (kit = makeBrand()) =>
   brandViewHash(brandPromptView(kit), siteAllowedUrls(kit), pageExcerpts(kit));
 
-describe('L4 key (4.8.2)', () => {
+describe('L4 key', () => {
   it('is stable and ignores white-space differences', () => {
     expect(l4Key(KEY_INPUT)).toMatch(/^[0-9a-f]{64}$/);
     expect(l4Key({ ...KEY_INPUT, prompt: '  Password   reset\nemail ' })).toBe(

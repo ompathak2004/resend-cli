@@ -15,14 +15,14 @@ const signalsOf = (head: string) =>
   extractSignals(html('', head), new URL('https://northwind-coffee.example/'));
 
 describe('confidence', () => {
-  it('T-K02 level edges', () => {
+  it('level edges', () => {
     expect(levelOf(0.29)).toBe('none');
     expect(levelOf(0.3)).toBe('low');
     expect(levelOf(0.49)).toBe('low');
     expect(levelOf(0.5)).toBe('high');
   });
 
-  it('T-K03 the neutral kit passes all contrast assertions', () => {
+  it('the neutral kit passes all contrast assertions', () => {
     const kit = neutralKit('', '');
     expect(contrastPairsPass(kit.colors)).toBe(true);
     expect(kit.colors.primary).toEqual({
@@ -71,7 +71,7 @@ describe('confidence', () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it('E34 adds multi_brand_parent when og:site_name and JSON-LD differ', () => {
+  it('adds multi_brand_parent when og:site_name and JSON-LD differ', () => {
     const result = pickName(
       signalsOf(
         '<meta property="og:site_name" content="Acme Pay"><script type="application/ld+json">{"@type":"Organization","name":"Acme Group"}</script>',
