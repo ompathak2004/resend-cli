@@ -1,0 +1,52 @@
+{
+  "pattern": "Bootstrap 5: --bs-* custom properties with a custom theme colour, system font stack, Google heading font, navbar-brand logo, Crawl-delay",
+  "input": {
+    "url": "https://quayside.example/"
+  },
+  "responses": [
+    {
+      "url": "https://quayside.example/robots.txt",
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "file": "robots.txt"
+    },
+    {
+      "url": "https://quayside.example/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "file": "index.html.txt"
+    },
+    {
+      "url": "https://quayside.example/css/bootstrap.min.css",
+      "status": 200,
+      "headers": {
+        "content-type": "text/css; charset=utf-8"
+      },
+      "file": "bootstrap.css.txt"
+    },
+    {
+      "url": "https://quayside.example/css/site.css",
+      "status": 200,
+      "headers": {
+        "content-type": "text/css"
+      },
+      "file": "site.css.txt"
+    },
+    {
+      "url": "https://quayside.example/img/quayside-books.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png"
+      },
+      "image": {
+        "format": "png",
+        "width": 300,
+        "height": 90
+      }
+    }
+  ]
+}

@@ -1,0 +1,209 @@
+{
+  "site": {
+    "url": {
+      "value": "https://quayside.example/",
+      "confidence": 1,
+      "source": "input"
+    },
+    "name": {
+      "value": "Quayside Books",
+      "confidence": 0.5,
+      "source": "html:title"
+    },
+    "lang": {
+      "value": "en-GB",
+      "confidence": 1,
+      "source": "html:lang"
+    },
+    "dir": {
+      "value": "ltr",
+      "confidence": 0.2,
+      "source": "default"
+    },
+    "colorScheme": {
+      "value": "light",
+      "confidence": 0.8,
+      "source": "css-rule:body"
+    }
+  },
+  "colors": {
+    "primary": {
+      "value": "#7A1F3D",
+      "confidence": 0.95,
+      "source": "css-var:--bs-primary"
+    },
+    "primaryText": {
+      "value": "#FFFFFF",
+      "confidence": 0.9,
+      "source": "derived:contrast"
+    },
+    "text": {
+      "value": "#212529",
+      "confidence": 0.5,
+      "source": "css-rule:body"
+    },
+    "background": {
+      "value": "#FFFFFF",
+      "confidence": 0.5,
+      "source": "css-rule:body"
+    },
+    "surface": {
+      "value": "#F6F6F6",
+      "confidence": 0.9,
+      "source": "derived:mix"
+    },
+    "link": {
+      "value": "#7A1F3D",
+      "confidence": 0.6,
+      "source": "css-rule:a"
+    }
+  },
+  "typography": {
+    "headingFamily": {
+      "value": "Lora",
+      "confidence": 0.8,
+      "source": "link:fonts.googleapis.com"
+    },
+    "bodyFamily": {
+      "value": null,
+      "confidence": 0.6,
+      "source": "css-rule:body"
+    },
+    "headingFallback": {
+      "value": "Georgia, \"Times New Roman\", serif",
+      "confidence": 1,
+      "source": "default"
+    },
+    "fallback": {
+      "value": "Helvetica, Arial, sans-serif",
+      "confidence": 1,
+      "source": "default"
+    }
+  },
+  "shape": {
+    "buttonRadiusPx": {
+      "value": 6,
+      "confidence": 0.7,
+      "source": "css-rule:.btn"
+    },
+    "buttonFontWeight": {
+      "value": 400,
+      "confidence": 0.7,
+      "source": "css-rule:.btn"
+    },
+    "buttonUppercase": {
+      "value": false,
+      "confidence": 0.2,
+      "source": "default"
+    }
+  },
+  "logo": {
+    "url": {
+      "value": "https://quayside.example/img/quayside-books.png",
+      "confidence": 0.9,
+      "source": "html:header img"
+    },
+    "widthPx": {
+      "value": 150,
+      "confidence": 0.9,
+      "source": "image:png"
+    },
+    "heightPx": {
+      "value": 45,
+      "confidence": 0.9,
+      "source": "image:png"
+    },
+    "format": {
+      "value": "png",
+      "confidence": 1,
+      "source": "image:png"
+    },
+    "textFallback": {
+      "value": "Quayside Books",
+      "confidence": 0.5,
+      "source": "derived:site.name"
+    }
+  },
+  "voice": {
+    "funnyToSerious": {
+      "value": 3,
+      "confidence": 0.4,
+      "source": "text-rules"
+    },
+    "formalToCasual": {
+      "value": 3,
+      "confidence": 0.6,
+      "source": "text-rules"
+    },
+    "respectfulToIrreverent": {
+      "value": 3,
+      "confidence": 0.4,
+      "source": "text-rules"
+    },
+    "enthusiasticToMatterOfFact": {
+      "value": 4,
+      "confidence": 0.6,
+      "source": "text-rules"
+    },
+    "excerpts": {
+      "value": [
+        {
+          "slot": "title",
+          "text": "Quayside Books - Independent bookshop in Bristol"
+        },
+        {
+          "slot": "description",
+          "text": "An independent bookshop on the harbour. New and second-hand books, author evenings, and a very good cat."
+        },
+        {
+          "slot": "h1",
+          "text": "Books by the water since 1987"
+        },
+        {
+          "slot": "cta",
+          "text": "Browse the shelves"
+        },
+        {
+          "slot": "cta",
+          "text": "See events"
+        }
+      ],
+      "confidence": 0.6,
+      "source": "html"
+    }
+  },
+  "legal": {
+    "legalName": {
+      "value": null,
+      "confidence": 0.2,
+      "source": "default"
+    },
+    "address": {
+      "value": "12 Harbour Row, Bristol BS1 4RN, United Kingdom",
+      "confidence": 0.6,
+      "source": "html:address"
+    },
+    "copyright": {
+      "value": "© 2026 Quayside Books Ltd",
+      "confidence": 0.6,
+      "source": "html:footer"
+    }
+  },
+  "social": {
+    "links": {
+      "value": [
+        {
+          "url": "https://www.facebook.com/quaysidebooks",
+          "platform": "facebook"
+        }
+      ],
+      "confidence": 0.6,
+      "source": "html:footer"
+    }
+  },
+  "warnings": {
+    "value": [],
+    "confidence": 1,
+    "source": "extractor"
+  }
+}

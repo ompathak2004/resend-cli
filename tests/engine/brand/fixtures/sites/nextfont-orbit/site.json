@@ -1,0 +1,52 @@
+{
+  "pattern": "next/font: hashed __Inter_ family names, var() chain (--accent: var(--violet)), SVG-only header logo, manifest icon, theme-color",
+  "input": {
+    "url": "https://orbit.example/"
+  },
+  "responses": [
+    {
+      "url": "https://orbit.example/robots.txt",
+      "status": 410,
+      "headers": {},
+      "file": ""
+    },
+    {
+      "url": "https://orbit.example/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "content-encoding": "gzip"
+      },
+      "file": "index.html.txt",
+      "gzip": true
+    },
+    {
+      "url": "https://orbit.example/_next/static/css/7c1e2a9f.css",
+      "status": 200,
+      "headers": {
+        "content-type": "text/css"
+      },
+      "file": "app.css.txt"
+    },
+    {
+      "url": "https://orbit.example/manifest.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "file": "manifest.json"
+    },
+    {
+      "url": "https://orbit.example/icons/orbit-512.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png"
+      },
+      "image": {
+        "format": "png",
+        "width": 512,
+        "height": 512
+      }
+    }
+  ]
+}

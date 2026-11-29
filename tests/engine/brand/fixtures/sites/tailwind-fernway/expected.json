@@ -1,0 +1,209 @@
+{
+  "site": {
+    "url": {
+      "value": "https://www.fernway.example/",
+      "confidence": 1,
+      "source": "input"
+    },
+    "name": {
+      "value": "Fernway",
+      "confidence": 0.95,
+      "source": "manifest:short_name"
+    },
+    "lang": {
+      "value": "en-US",
+      "confidence": 1,
+      "source": "html:lang"
+    },
+    "dir": {
+      "value": "ltr",
+      "confidence": 0.2,
+      "source": "default"
+    },
+    "colorScheme": {
+      "value": "light",
+      "confidence": 0.8,
+      "source": "css-rule:body"
+    }
+  },
+  "colors": {
+    "primary": {
+      "value": "#0D7C52",
+      "confidence": 0.9,
+      "source": "css-var:--color-brand-600"
+    },
+    "primaryText": {
+      "value": "#FFFFFF",
+      "confidence": 0.9,
+      "source": "derived:contrast"
+    },
+    "text": {
+      "value": "#19251E",
+      "confidence": 0.5,
+      "source": "css-rule:body"
+    },
+    "background": {
+      "value": "#FFFFFF",
+      "confidence": 0.5,
+      "source": "css-rule:body"
+    },
+    "surface": {
+      "value": "#F6F6F6",
+      "confidence": 0.9,
+      "source": "derived:mix"
+    },
+    "link": {
+      "value": "#0D7C52",
+      "confidence": 0.9,
+      "source": "derived:primary"
+    }
+  },
+  "typography": {
+    "headingFamily": {
+      "value": "Plus Jakarta Sans",
+      "confidence": 0.8,
+      "source": "link:fonts.googleapis.com"
+    },
+    "bodyFamily": {
+      "value": "Plus Jakarta Sans",
+      "confidence": 0.8,
+      "source": "link:fonts.googleapis.com"
+    },
+    "headingFallback": {
+      "value": "Helvetica, Arial, sans-serif",
+      "confidence": 1,
+      "source": "default"
+    },
+    "fallback": {
+      "value": "Helvetica, Arial, sans-serif",
+      "confidence": 1,
+      "source": "default"
+    }
+  },
+  "shape": {
+    "buttonRadiusPx": {
+      "value": 24,
+      "confidence": 0.7,
+      "source": "css-rule:.rounded-full"
+    },
+    "buttonFontWeight": {
+      "value": 600,
+      "confidence": 0.7,
+      "source": "css-rule:.font-semibold"
+    },
+    "buttonUppercase": {
+      "value": false,
+      "confidence": 0.2,
+      "source": "default"
+    }
+  },
+  "logo": {
+    "url": {
+      "value": "https://www.fernway.example/images/fernway-wordmark.png",
+      "confidence": 0.9,
+      "source": "html:header img"
+    },
+    "widthPx": {
+      "value": 192,
+      "confidence": 0.9,
+      "source": "image:png"
+    },
+    "heightPx": {
+      "value": 48,
+      "confidence": 0.9,
+      "source": "image:png"
+    },
+    "format": {
+      "value": "png",
+      "confidence": 1,
+      "source": "image:png"
+    },
+    "textFallback": {
+      "value": "Fernway",
+      "confidence": 0.95,
+      "source": "derived:site.name"
+    }
+  },
+  "voice": {
+    "funnyToSerious": {
+      "value": 3,
+      "confidence": 0.4,
+      "source": "text-rules"
+    },
+    "formalToCasual": {
+      "value": 4,
+      "confidence": 0.6,
+      "source": "text-rules"
+    },
+    "respectfulToIrreverent": {
+      "value": 3,
+      "confidence": 0.4,
+      "source": "text-rules"
+    },
+    "enthusiasticToMatterOfFact": {
+      "value": 4,
+      "confidence": 0.6,
+      "source": "text-rules"
+    },
+    "excerpts": {
+      "value": [
+        {
+          "slot": "title",
+          "text": "Fernway | Slow travel, planned for you"
+        },
+        {
+          "slot": "description",
+          "text": "Handpicked rail journeys across Europe. We plan the route, you enjoy the view."
+        },
+        {
+          "slot": "h1",
+          "text": "Slow travel, planned for you"
+        },
+        {
+          "slot": "cta",
+          "text": "Plan a trip"
+        },
+        {
+          "slot": "cta",
+          "text": "Browse journeys"
+        }
+      ],
+      "confidence": 0.6,
+      "source": "html"
+    }
+  },
+  "legal": {
+    "legalName": {
+      "value": null,
+      "confidence": 0.2,
+      "source": "default"
+    },
+    "address": {
+      "value": null,
+      "confidence": 0.2,
+      "source": "default"
+    },
+    "copyright": {
+      "value": "Fernway Travel Ltd. © 2026",
+      "confidence": 0.6,
+      "source": "html:footer"
+    }
+  },
+  "social": {
+    "links": {
+      "value": [
+        {
+          "url": "https://instagram.com/fernway",
+          "platform": "instagram"
+        }
+      ],
+      "confidence": 0.6,
+      "source": "html:footer"
+    }
+  },
+  "warnings": {
+    "value": [],
+    "confidence": 1,
+    "source": "extractor"
+  }
+}

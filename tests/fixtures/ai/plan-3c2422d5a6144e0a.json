@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "hash": "3c2422d5a6144e0aaabe421c2f9c06c8fe94b72e5e07be8c8dbef171c3c9ebd2",
+  "step": "plan",
+  "model": "gpt-oss-120b",
+  "promptVersion": 1,
+  "request": {
+    "systemSha256": "bc4b677e422a79dc5ebbeb8ced6fdfd7239d19155a5413ed558b37ac360cf3dd",
+    "user": "<brand>{\"language\":\"en\",\"name\":\"Northwind Coffee\"}</brand>\n<fixed_type>\"\"</fixed_type>\n<declared_variables>[]</declared_variables>\n<request>\"password reset email\"</request>",
+    "schemaName": "email_plan",
+    "maxCompletionTokens": 800,
+    "reasoningEffort": "low",
+    "temperature": 0
+  },
+  "response": {
+    "value": {
+      "job": "Let the reader set a new password with one secure link.",
+      "type": "password_reset",
+      "legalClass": "transactional",
+      "language": "en",
+      "tone": "neutral",
+      "variables": [
+        {
+          "key": "reset_url",
+          "type": "string",
+          "fallback": ""
+        }
+      ]
+    },
+    "usage": {
+      "step": "plan",
+      "inputTokens": 412,
+      "cachedInputTokens": 0,
+      "outputTokens": 96,
+      "latencyMs": 0
+    }
+  },
+  "recordedAt": "2026-11-29T00:00:00.000Z"
+}

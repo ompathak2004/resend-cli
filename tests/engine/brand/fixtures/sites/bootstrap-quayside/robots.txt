@@ -1,0 +1,5 @@
+# Quayside Books
+User-agent: *
+Disallow: /basket
+Disallow: /*?sort=
+Crawl-delay: 1

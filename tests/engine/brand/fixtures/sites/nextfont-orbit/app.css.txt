@@ -1,0 +1,8 @@
+@font-face{font-family:'__Inter_d65c78';font-style:normal;font-weight:100 900;src:url(/_next/static/media/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'__Inter_Fallback_d65c78';src:local("Arial");ascent-override:90%}
+.__className_d65c78{font-family:'__Inter_d65c78','__Inter_Fallback_d65c78';font-style:normal}
+:root{--violet:#6D28D9;--accent:var(--violet);--accent-hover:#5B21B6;--text-muted:#6B7280}
+body{font-family:'__Inter_d65c78','__Inter_Fallback_d65c78',sans-serif;background:#fff;color:#0B0B0F}
+a{color:var(--accent)}
+.hero_cta__Zq1x2{background:var(--accent);color:#fff;border-radius:10px;font-weight:600}
+.hero_cta__Zq1x2:hover{background:var(--accent-hover)}

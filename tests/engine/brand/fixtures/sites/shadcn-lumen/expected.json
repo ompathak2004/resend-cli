@@ -1,0 +1,221 @@
+{
+  "site": {
+    "url": {
+      "value": "https://lumen.example/",
+      "confidence": 1,
+      "source": "input"
+    },
+    "name": {
+      "value": "Lumen",
+      "confidence": 0.95,
+      "source": "og:site_name"
+    },
+    "lang": {
+      "value": "en",
+      "confidence": 1,
+      "source": "html:lang"
+    },
+    "dir": {
+      "value": "ltr",
+      "confidence": 0.2,
+      "source": "default"
+    },
+    "colorScheme": {
+      "value": "light",
+      "confidence": 0.8,
+      "source": "css-rule:body"
+    }
+  },
+  "colors": {
+    "primary": {
+      "value": "#2563EB",
+      "confidence": 0.9,
+      "source": "css-var:--primary"
+    },
+    "primaryText": {
+      "value": "#FFFFFF",
+      "confidence": 0.9,
+      "source": "derived:contrast"
+    },
+    "text": {
+      "value": "#020817",
+      "confidence": 0.5,
+      "source": "css-rule:body"
+    },
+    "background": {
+      "value": "#FFFFFF",
+      "confidence": 0.5,
+      "source": "css-rule:body"
+    },
+    "surface": {
+      "value": "#F5F5F6",
+      "confidence": 0.9,
+      "source": "derived:mix"
+    },
+    "link": {
+      "value": "#2563EB",
+      "confidence": 0.9,
+      "source": "derived:primary"
+    }
+  },
+  "typography": {
+    "headingFamily": {
+      "value": "Inter",
+      "confidence": 0.6,
+      "source": "css-rule:body"
+    },
+    "bodyFamily": {
+      "value": "Inter",
+      "confidence": 0.6,
+      "source": "css-rule:body"
+    },
+    "headingFallback": {
+      "value": "Helvetica, Arial, sans-serif",
+      "confidence": 1,
+      "source": "default"
+    },
+    "fallback": {
+      "value": "Helvetica, Arial, sans-serif",
+      "confidence": 1,
+      "source": "default"
+    }
+  },
+  "shape": {
+    "buttonRadiusPx": {
+      "value": 6,
+      "confidence": 0.7,
+      "source": "css-rule:.Button_root__x8k2p"
+    },
+    "buttonFontWeight": {
+      "value": 500,
+      "confidence": 0.7,
+      "source": "css-rule:.Button_root__x8k2p"
+    },
+    "buttonUppercase": {
+      "value": false,
+      "confidence": 0.2,
+      "source": "default"
+    }
+  },
+  "logo": {
+    "url": {
+      "value": "https://lumen.example/img/lumen-logo.png",
+      "confidence": 0.9,
+      "source": "html:header img"
+    },
+    "widthPx": {
+      "value": 160,
+      "confidence": 0.9,
+      "source": "image:png"
+    },
+    "heightPx": {
+      "value": 40,
+      "confidence": 0.9,
+      "source": "image:png"
+    },
+    "format": {
+      "value": "png",
+      "confidence": 1,
+      "source": "image:png"
+    },
+    "textFallback": {
+      "value": "Lumen",
+      "confidence": 0.95,
+      "source": "derived:site.name"
+    }
+  },
+  "voice": {
+    "funnyToSerious": {
+      "value": 3,
+      "confidence": 0.4,
+      "source": "text-rules"
+    },
+    "formalToCasual": {
+      "value": 5,
+      "confidence": 0.6,
+      "source": "text-rules"
+    },
+    "respectfulToIrreverent": {
+      "value": 3,
+      "confidence": 0.4,
+      "source": "text-rules"
+    },
+    "enthusiasticToMatterOfFact": {
+      "value": 4,
+      "confidence": 0.6,
+      "source": "text-rules"
+    },
+    "excerpts": {
+      "value": [
+        {
+          "slot": "title",
+          "text": "Lumen — Product analytics for small teams"
+        },
+        {
+          "slot": "description",
+          "text": "See what your users do, then ship what they need. Lumen is product analytics you'll actually open."
+        },
+        {
+          "slot": "h1",
+          "text": "Your product, finally explained"
+        },
+        {
+          "slot": "h2",
+          "text": "Funnels, retention, and replays in one place"
+        },
+        {
+          "slot": "cta",
+          "text": "Start free trial"
+        },
+        {
+          "slot": "cta",
+          "text": "Book a demo"
+        },
+        {
+          "slot": "tagline",
+          "text": "Built for teams who ship every week."
+        }
+      ],
+      "confidence": 0.6,
+      "source": "html"
+    }
+  },
+  "legal": {
+    "legalName": {
+      "value": "Lumen Labs, Inc.",
+      "confidence": 0.85,
+      "source": "jsonld:Organization.legalName"
+    },
+    "address": {
+      "value": null,
+      "confidence": 0.2,
+      "source": "default"
+    },
+    "copyright": {
+      "value": "© 2026 Lumen Labs, Inc. All rights reserved.",
+      "confidence": 0.6,
+      "source": "html:footer"
+    }
+  },
+  "social": {
+    "links": {
+      "value": [
+        {
+          "url": "https://x.com/lumenhq",
+          "platform": "x"
+        },
+        {
+          "url": "https://github.com/lumenhq",
+          "platform": "github"
+        }
+      ],
+      "confidence": 0.85,
+      "source": "jsonld:Organization.sameAs"
+    }
+  },
+  "warnings": {
+    "value": [],
+    "confidence": 1,
+    "source": "extractor"
+  }
+}

@@ -1,0 +1,2 @@
+h1,h2,.display-4{font-family:Lora,Georgia,serif}
+.navbar{background-color:#fbf7f2}

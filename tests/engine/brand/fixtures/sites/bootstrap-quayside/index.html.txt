@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Quayside Books - Independent bookshop in Bristol</title>
+<meta name="description" content="An independent bookshop on the harbour. New and second-hand books, author evenings, and a very good cat.">
+<link href="/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;700" rel="stylesheet">
+<link href="/css/site.css" rel="stylesheet">
+<link href="/css/print.css" rel="alternate stylesheet">
+</head>
+<body>
+<nav class="navbar">
+  <a class="navbar-brand" href="/"><img src="/img/quayside-books.png" alt="Quayside Books" width="150" height="45"></a>
+  <a class="nav-link" href="/events">Events</a>
+</nav>
+<main class="container">
+  <h1 class="display-4">Books by the water since 1987</h1>
+  <p>We are a small shop with a big back room. Come in for a browse, stay for an author evening, and leave with something you did not expect. We post anywhere in the UK and wrap every order by hand.</p>
+  <a class="btn btn-primary" href="/shop">Browse the shelves</a>
+  <a class="btn btn-outline-secondary" href="/events">See events</a>
+</main>
+<footer class="footer">
+  <address>12 Harbour Row, Bristol BS1 4RN, United Kingdom</address>
+  <p>&copy; 2026 Quayside Books Ltd</p>
+  <a href="https://www.facebook.com/quaysidebooks">Facebook</a>
+</footer>
+</body>
+</html>

@@ -22,10 +22,12 @@ await build({
   bundle: true,
   platform: 'node',
   format: 'cjs',
+  jsx: 'automatic',
   minify: true,
   outfile: 'dist/cli.cjs',
   external: ['esbuild', 'esbuild-wasm'],
   define: {
     'process.env.POSTHOG_PUBLIC_KEY': JSON.stringify(posthogKey),
+    'process.env.NODE_ENV': JSON.stringify('production'),
   },
 });

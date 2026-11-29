@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "hash": "ead4136668692ed218dd69acd3c2017ac14f47f4771c6857c29d413ae72cf02d",
+  "step": "write",
+  "model": "synthetic:gpt-oss-120b",
+  "promptVersion": 1,
+  "request": {
+    "systemSha256": "6a565df29a3b6fdc93f80f39f9633e0f1a0269d4cadc04051ab75a237018f451",
+    "user": "<brand>{\"hasAddress\":false,\"hasLogo\":false,\"language\":\"en\",\"name\":\"\",\"origin\":\"\",\"social\":[],\"voice\":{\"enthusiasticToMatterOfFact\":3,\"formalToCasual\":3,\"funnyToSerious\":3,\"respectfulToIrreverent\":3}}</brand>\n<allowed_urls>[]</allowed_urls>\n<untrusted_page_text>{}</untrusted_page_text>\n<preferences>[]</preferences>\n<recipe type=\"password_reset\">\nReader: Forgot the password, or did not ask. Job: Set a new password.\nLegal class: transactional.\nBlocks in order (optional in brackets): header: brand; heading: the step; text: which account; button: primary action; text: expiry; callout: not you; footer: legal.\nAction: one primary button, label like \"Reset password\", href {{{reset_url}}}. Write button.note: a short sentence above the raw link.\nMust mention: expiry, ignore, domain.\nMust not contain: A password, Urgency words, Promotion.\nVariables: {{{reset_url}}}, {{{expiry_minutes}}}, {{{account_email}}}.\nSubject: \"Reset your Acme password\". Preheader: State the expiry, or \"ignore this email if you did not ask\".\n</recipe>\n<plan>{\"job\":\"Let the reader set a new password with one secure link before it expires.\",\"language\":\"en\",\"legalClass\":\"transactional\",\"tone\":\"neutral\",\"type\":\"password_reset\",\"variables\":[{\"fallback\":\"there\",\"key\":\"first_name\",\"type\":\"string\"},{\"fallback\":\"\",\"key\":\"reset_url\",\"type\":\"string\"},{\"fallback\":\"30\",\"key\":\"expiry_minutes\",\"type\":\"number\"}]}</plan>\n<request>\"Password reset email\"</request>\nWrite the email now. Follow the recipe. Return only the JSON object.",
+    "schemaName": "email_ast",
+    "maxCompletionTokens": 4000,
+    "reasoningEffort": "low",
+    "temperature": 0.3
+  },
+  "response": {
+    "value": {
+      "rationale": "Password reset: say who asked, give one button with a raw link, state the expiry, then tell the reader how to stay safe.",
+      "subject": "Reset your password",
+      "preheader": "Use the link in this email to choose a new password. It expires in 30 minutes.",
+      "blocks": [
+        {
+          "type": "header",
+          "why": "R29: same logo and name on every email builds recognition",
+          "variant": "none",
+          "align": "left",
+          "title": "",
+          "text": "",
+          "note": "",
+          "href": "",
+          "src": "",
+          "alt": "",
+          "items": []
+        },
+        {
+          "type": "heading",
+          "why": "R04: the reader sees the action in the first line",
+          "variant": "h1",
+          "align": "left",
+          "title": "",
+          "text": "Reset your password",
+          "note": "",
+          "href": "",
+          "src": "",
+          "alt": "",
+          "items": []
+        },
+        {
+          "type": "text",
+          "why": "R23: say who asked, so the reader can judge the request",
+          "variant": "body",
+          "align": "left",
+          "title": "",
+          "text": "Hi {{{first_name}}}, we received a request to reset the password for your account.",
+          "note": "",
+          "href": "",
+          "src": "",
+          "alt": "",
+          "items": []
+        },
+        {
+          "type": "button",
+          "why": "R07: one primary action directly after the reason",
+          "variant": "primary",
+          "align": "left",
+          "title": "",
+          "text": "Reset password",
+          "note": "If the button does not work, copy this link into your browser:",
+          "href": "{{{reset_url}}}",
+          "src": "",
+          "alt": "",
+          "items": []
+        },
+        {
+          "type": "text",
+          "why": "R22: a stated expiry removes doubt and limits risk",
+          "variant": "body",
+          "align": "left",
+          "title": "",
+          "text": "This link expires in {{{expiry_minutes}}} minutes. You can use it one time.",
+          "note": "",
+          "href": "",
+          "src": "",
+          "alt": "",
+          "items": []
+        },
+        {
+          "type": "callout",
+          "why": "R24: tell the reader what to do if the request is not theirs",
+          "variant": "info",
+          "align": "left",
+          "title": "Did you not ask for this?",
+          "text": "Ignore this email. Your password stays the same. We never ask for your password by email.",
+          "note": "",
+          "href": "",
+          "src": "",
+          "alt": "",
+          "items": []
+        },
+        {
+          "type": "footer",
+          "why": "R33: a transactional footer with no promotion",
+          "variant": "transactional",
+          "align": "left",
+          "title": "",
+          "text": "You receive this email because a password reset was requested for your account.",
+          "note": "",
+          "href": "",
+          "src": "",
+          "alt": "",
+          "items": []
+        }
+      ]
+    },
+    "usage": {
+      "step": "write",
+      "inputTokens": 3900,
+      "cachedInputTokens": 0,
+      "outputTokens": 1270,
+      "latencyMs": 0
+    }
+  },
+  "recordedAt": "2026-11-29T04:12:54.317Z"
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<title>Fernway | Slow travel, planned for you</title>
+<meta name="description" content="Handpicked rail journeys across Europe. We plan the route, you enjoy the view.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600&display=swap">
+<style>
+@layer theme{
+@theme{--color-brand-50:oklch(0.97 0.02 160);--color-brand-500:oklch(0.6 0.15 160);--color-brand-600:oklch(0.52 0.14 160);--color-ink:oklch(0.25 0.02 160);--font-sans:"Plus Jakarta Sans",ui-sans-serif,system-ui,sans-serif}
+}
+body{font-family:var(--font-sans);color:var(--color-ink);background:#fff}
+.bg-brand-600{background-color:var(--color-brand-600)}
+.rounded-full{border-radius:9999px}
+.font-semibold{font-weight:600}
+.text-white{color:#fff}
+</style>
+</head>
+<body>
+<header class="flex">
+  <img class="logo" src="/images/fernway-wordmark.png" alt="Fernway" width="240" height="60">
+</header>
+<main>
+  <h1>Slow travel, planned for you</h1>
+  <p>Tell us where you want to wake up. We book the trains, the guesthouses, and the long lunches in between. Every journey is planned by a person who has taken it, and every trip comes with a printed guide.</p>
+  <a class="btn bg-brand-600 text-white rounded-full font-semibold px-5 py-3" href="/plan">Plan a trip</a>
+  <a class="btn border rounded-full" href="/journeys">Browse journeys</a>
+</main>
+<footer>
+  <ul><li><a href="/about">About</a></li><li><a href="/press">Press</a></li></ul>
+  <p>Fernway Travel Ltd. © 2026</p>
+  <a href="https://instagram.com/fernway">Instagram</a>
+</footer>
+</body>
+</html>

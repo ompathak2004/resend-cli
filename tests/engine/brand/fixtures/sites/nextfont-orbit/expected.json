@@ -1,0 +1,213 @@
+{
+  "site": {
+    "url": {
+      "value": "https://orbit.example/",
+      "confidence": 1,
+      "source": "input"
+    },
+    "name": {
+      "value": "Orbit",
+      "confidence": 0.95,
+      "source": "manifest:short_name"
+    },
+    "lang": {
+      "value": "en",
+      "confidence": 1,
+      "source": "html:lang"
+    },
+    "dir": {
+      "value": "ltr",
+      "confidence": 0.2,
+      "source": "default"
+    },
+    "colorScheme": {
+      "value": "light",
+      "confidence": 0.8,
+      "source": "css-rule:body"
+    }
+  },
+  "colors": {
+    "primary": {
+      "value": "#6D28D9",
+      "confidence": 0.95,
+      "source": "css-var:--accent"
+    },
+    "primaryText": {
+      "value": "#FFFFFF",
+      "confidence": 0.9,
+      "source": "derived:contrast"
+    },
+    "text": {
+      "value": "#0B0B0F",
+      "confidence": 0.5,
+      "source": "css-rule:body"
+    },
+    "background": {
+      "value": "#FFFFFF",
+      "confidence": 0.5,
+      "source": "css-rule:body"
+    },
+    "surface": {
+      "value": "#F5F5F5",
+      "confidence": 0.9,
+      "source": "derived:mix"
+    },
+    "link": {
+      "value": "#6D28D9",
+      "confidence": 0.6,
+      "source": "css-rule:a"
+    }
+  },
+  "typography": {
+    "headingFamily": {
+      "value": "Inter",
+      "confidence": 0.6,
+      "source": "css-rule:body"
+    },
+    "bodyFamily": {
+      "value": "Inter",
+      "confidence": 0.6,
+      "source": "css-rule:body"
+    },
+    "headingFallback": {
+      "value": "Helvetica, Arial, sans-serif",
+      "confidence": 1,
+      "source": "default"
+    },
+    "fallback": {
+      "value": "Helvetica, Arial, sans-serif",
+      "confidence": 1,
+      "source": "default"
+    }
+  },
+  "shape": {
+    "buttonRadiusPx": {
+      "value": 10,
+      "confidence": 0.7,
+      "source": "css-rule:.hero_cta__Zq1x2"
+    },
+    "buttonFontWeight": {
+      "value": 600,
+      "confidence": 0.7,
+      "source": "css-rule:.hero_cta__Zq1x2"
+    },
+    "buttonUppercase": {
+      "value": false,
+      "confidence": 0.2,
+      "source": "default"
+    }
+  },
+  "logo": {
+    "url": {
+      "value": "https://orbit.example/icons/orbit-512.png",
+      "confidence": 0.6,
+      "source": "manifest:icons"
+    },
+    "widthPx": {
+      "value": 48,
+      "confidence": 0.6,
+      "source": "image:png"
+    },
+    "heightPx": {
+      "value": 48,
+      "confidence": 0.6,
+      "source": "image:png"
+    },
+    "format": {
+      "value": "png",
+      "confidence": 1,
+      "source": "image:png"
+    },
+    "textFallback": {
+      "value": "Orbit",
+      "confidence": 0.95,
+      "source": "derived:site.name"
+    }
+  },
+  "voice": {
+    "funnyToSerious": {
+      "value": 3,
+      "confidence": 0.4,
+      "source": "text-rules"
+    },
+    "formalToCasual": {
+      "value": 3,
+      "confidence": 0.6,
+      "source": "text-rules"
+    },
+    "respectfulToIrreverent": {
+      "value": 3,
+      "confidence": 0.4,
+      "source": "text-rules"
+    },
+    "enthusiasticToMatterOfFact": {
+      "value": 4,
+      "confidence": 0.6,
+      "source": "text-rules"
+    },
+    "excerpts": {
+      "value": [
+        {
+          "slot": "title",
+          "text": "Orbit — Deploy previews for every pull request"
+        },
+        {
+          "slot": "description",
+          "text": "Orbit spins up a preview for every pull request. Review the real thing, not a screenshot."
+        },
+        {
+          "slot": "h1",
+          "text": "Every pull request gets a preview"
+        },
+        {
+          "slot": "h2",
+          "text": "Ship with confidence, not screenshots"
+        },
+        {
+          "slot": "cta",
+          "text": "Start deploying"
+        },
+        {
+          "slot": "tagline",
+          "text": "Orbit is made by a small team in Lisbon."
+        }
+      ],
+      "confidence": 0.6,
+      "source": "html"
+    }
+  },
+  "legal": {
+    "legalName": {
+      "value": null,
+      "confidence": 0.2,
+      "source": "default"
+    },
+    "address": {
+      "value": null,
+      "confidence": 0.2,
+      "source": "default"
+    },
+    "copyright": {
+      "value": "© 2026 Orbit Software, Lda.",
+      "confidence": 0.6,
+      "source": "html:footer"
+    }
+  },
+  "social": {
+    "links": {
+      "value": [
+        {
+          "url": "https://github.com/orbit-dev",
+          "platform": "github"
+        }
+      ],
+      "confidence": 0.6,
+      "source": "html:footer"
+    }
+  },
+  "warnings": {
+    "value": [],
+    "confidence": 1,
+    "source": "extractor"
+  }
+}

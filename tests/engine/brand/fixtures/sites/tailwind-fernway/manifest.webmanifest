@@ -1,0 +1,8 @@
+{
+  "name": "Fernway Travel",
+  "short_name": "Fernway",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

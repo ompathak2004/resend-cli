@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "hash": "7fa85f5c9e224b051a71768f8575e21711e83382d34adf97e18a573dec780b4e",
+  "step": "plan",
+  "model": "synthetic:gpt-oss-120b",
+  "promptVersion": 1,
+  "request": {
+    "systemSha256": "e1e8006a376ba49a751cb0a6dee9376878050097072a5b22cc800b8bfc77c36b",
+    "user": "<brand>{\"language\":\"en\",\"name\":\"\"}</brand>\n<fixed_type>\"\"</fixed_type>\n<declared_variables>[]</declared_variables>\n<request>\"Password reset email\"</request>",
+    "schemaName": "email_plan",
+    "maxCompletionTokens": 800,
+    "reasoningEffort": "low",
+    "temperature": 0
+  },
+  "response": {
+    "value": {
+      "job": "Let the reader set a new password with one secure link before it expires.",
+      "type": "password_reset",
+      "legalClass": "transactional",
+      "language": "en",
+      "tone": "neutral",
+      "variables": [
+        {
+          "key": "first_name",
+          "type": "string",
+          "fallback": "there"
+        },
+        {
+          "key": "reset_url",
+          "type": "string",
+          "fallback": ""
+        },
+        {
+          "key": "expiry_minutes",
+          "type": "number",
+          "fallback": "30"
+        }
+      ]
+    },
+    "usage": {
+      "step": "plan",
+      "inputTokens": 760,
+      "cachedInputTokens": 0,
+      "outputTokens": 180,
+      "latencyMs": 0
+    }
+  },
+  "recordedAt": "2026-11-29T04:12:54.313Z"
+}

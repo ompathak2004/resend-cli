@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumen — Product analytics for small teams</title>
+<meta name="description" content="See what your users do, then ship what they need. Lumen is product analytics you'll actually open.">
+<meta property="og:site_name" content="Lumen">
+<link rel="stylesheet" href="/_app/app.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Lumen","legalName":"Lumen Labs, Inc.","logo":"https://lumen.example/img/lumen-logo.png","sameAs":["https://x.com/lumenhq","https://github.com/lumenhq","https://example.org/not-social"]}</script>
+</head>
+<body>
+<header>
+  <a href="/" aria-label="Lumen home"><img src="/img/lumen-logo.png" alt="Lumen logo" width="160" height="40"></a>
+  <nav><a href="/pricing">Pricing</a><button class="Button_root__x8k2p Button_ghost__k2l9q">Sign in</button></nav>
+</header>
+<main>
+  <h1>Your product, finally explained</h1>
+  <h2>Funnels, retention, and replays in one place</h2>
+  <p>Lumen shows you where users get stuck. Connect your app in five minutes and get your first insight before lunch. No sampling, no guesswork, and no dashboard nobody reads.</p>
+  <button class="Button_root__x8k2p">Start free trial</button>
+  <a class="Button_root__x8k2p" href="/demo">Book a demo</a>
+</main>
+<footer>
+  <p>Built for teams who ship every week.</p>
+  <p>© 2026 Lumen Labs, Inc. All rights reserved.</p>
+  <a href="https://x.com/lumenhq">X</a> <a href="https://github.com/lumenhq">GitHub</a>
+</footer>
+</body>
+</html>

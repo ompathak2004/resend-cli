@@ -1,0 +1,2 @@
+.wp-block-navigation a{color:inherit}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600}

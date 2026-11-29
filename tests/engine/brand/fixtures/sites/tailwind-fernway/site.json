@@ -1,0 +1,44 @@
+{
+  "pattern": "Tailwind v4: @theme tokens in oklch, shade scale 500 and 600, utility classes, web manifest, robots.txt with rules",
+  "input": {
+    "url": "https://www.fernway.example/"
+  },
+  "responses": [
+    {
+      "url": "https://www.fernway.example/robots.txt",
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "file": "robots.txt"
+    },
+    {
+      "url": "https://www.fernway.example/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "file": "index.html.txt"
+    },
+    {
+      "url": "https://www.fernway.example/manifest.webmanifest",
+      "status": 200,
+      "headers": {
+        "content-type": "application/manifest+json"
+      },
+      "file": "manifest.webmanifest"
+    },
+    {
+      "url": "https://www.fernway.example/images/fernway-wordmark.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png"
+      },
+      "image": {
+        "format": "png",
+        "width": 480,
+        "height": 120
+      }
+    }
+  ]
+}

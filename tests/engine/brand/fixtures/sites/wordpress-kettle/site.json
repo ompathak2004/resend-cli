@@ -1,0 +1,50 @@
+{
+  "pattern": "WordPress block theme: --wp--preset--color-- slugs with the default palette trap, Yoast JSON-LD @graph, cookie banner, CDN logo host",
+  "input": {
+    "url": "https://kettleandcrumb.example/"
+  },
+  "responses": [
+    {
+      "url": "https://kettleandcrumb.example/robots.txt",
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "file": "robots.txt"
+    },
+    {
+      "url": "https://kettleandcrumb.example/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8"
+      },
+      "file": "index.html.txt"
+    },
+    {
+      "url": "https://kettleandcrumb.example/wp-content/themes/crumb/style.css?ver=1.2",
+      "status": 200,
+      "headers": {
+        "content-type": "text/css"
+      },
+      "file": "style.css.txt"
+    },
+    {
+      "url": "https://kettlecdn.example/robots.txt",
+      "status": 404,
+      "headers": {},
+      "file": ""
+    },
+    {
+      "url": "https://kettlecdn.example/uploads/2026/02/kettle-crumb-logo.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png"
+      },
+      "image": {
+        "format": "png",
+        "width": 400,
+        "height": 160
+      }
+    }
+  ]
+}
